@@ -12,7 +12,7 @@ env:
   TF_STATE_REGION: ap-southeast-2
   TF_STATE_KEY: admin-crm/prod/terraform.tfstate
   TF_STATE_BUCKET: brixlift-sydney-tfstate-314900493570
-  ADMIN_CRM_PROD_S3_BUCKET: brixlift-prod-admin-crm-rabbitoy
+  ADMIN_CRM_PROD_S3_BUCKET: brixlift-sydney-admin-crm-314900493570
   ADMIN_CRM_PROD_DOMAIN_NAME: ""
   HOSTED_ZONE_NAME: brixlift.com
   ADMIN_CRM_PROD_DOMAIN_NAMES: admin-crm.brixlift.com
