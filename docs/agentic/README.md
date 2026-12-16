@@ -22,6 +22,10 @@ Expand Nearby places to review names, categories and distances in km. Expand Mon
 
 Run `node --test test/*.test.js` for both import and editor payload checks.
 
+## Adding a project manually
+
+Owners, admins and managers can choose **Projects → Add project**. Enter the name and use the same development, pricing, developer, location, media and plan controls as the editor. Upload a JPEG or PNG under Developer logo and a PDF under Brochure. Select **Create project** to save. Review is the default and Active publishes the development. No Magicbricks lookup or external ID is needed. Managers are assigned to their own new projects.
+
 ## Project imports
 
 Owners, admins and managers can use **Projects → Import from Magicbricks**. Search by city and optional locality or enter a project ID or URL. Select **Review**, check the development, permissions and gallery counts, then choose **Import project**. The [dialog](../../src/components/ProjectDialog.jsx) sends only the project ID and polls the authenticated import job. An import can take several minutes. If disconnected, refresh Projects before retrying.
@@ -32,8 +36,8 @@ Property and project media must be accessible to the backend. Missing optional a
 
 ## Editing projects
 
-In Projects, select the pencil in the Actions column or **Edit project** on an imported project's detail view. Save pending inline edits first. The [editor](../../src/components/ProjectEditor.jsx) loads the latest record, including unformatted budget and deadline. All projects support name, CRM status, manager display name, budget, deadline and notes. Changing the display name does not reassign access.
+In Projects, select the pencil in the Actions column or **Edit project** on a manual or imported project's detail view. Save pending inline edits first. The [editor](../../src/components/ProjectEditor.jsx) loads the latest record, including unformatted budget and deadline. All projects support name, CRM status, manager display name, budget, deadline and notes. Changing the display name does not reassign access.
 
-For imported projects, expand the sections to edit development details, pricing, RERA, location, developer, amenities, unit plans, nearby places and FAQs. The construction status is independent of CRM publication status. Bedroom counts, RERA numbers and banks accept comma-separated values. Use **Make cover** to move a photo to the first position. Uploads go to Brixlift S3 immediately. Removing a file from the form or cancelling an edit does not delete the stored file.
+For manual and imported projects, expand the sections to edit development details, pricing, RERA, location, developer, amenities, unit plans, nearby places and FAQs. The construction status is independent of CRM publication status. Bedroom counts, RERA numbers and banks accept comma-separated values. Use **Make cover** to move a photo to the first position. Uploads go to Brixlift S3 immediately. Removing a file from the form or cancelling an edit does not delete the stored file.
 
 **Save changes** sends only [changed fields](../../src/utils/projectEdit.js). Changes to Active projects appear on the next public page load. Source IDs, blacklist flags, ratings, price history and import diagnostics remain read-only.

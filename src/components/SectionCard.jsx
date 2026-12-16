@@ -17,10 +17,8 @@ function SectionCard({ title, subtitle, action, children, sx }) {
       {(title || action) && (
         <Stack
           direction={{ xs: "column", sm: "row" }}
-          justifyContent="space-between"
-          alignItems={{ xs: "stretch", sm: "flex-start" }}
           spacing={2}
-          sx={{ mb: 2 }}
+          sx={{ mb: 2, justifyContent: "space-between", alignItems: { xs: "stretch", sm: "flex-start" } }}
         >
           <Stack sx={{ minWidth: 0 }}>
             <Typography variant="h6" sx={{ fontWeight: 800 }}>

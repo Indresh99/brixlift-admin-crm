@@ -151,6 +151,7 @@ export const crmApi = {
   importProject: project => post("/projects/imports", { project }),
   importStatus: token => request(`/projects/imports/${token}`),
   getProjects: () => request("/projects"),
+  createProject: payload => post("/projects/manual", payload),
   editProject: (id, changes) => patch(`/projects/${id}/details`, changes),
   updateProject: (id, payload) => patch(`/projects/${id}`, payload),
   getCareerPosts: () => request("/career-posts"),

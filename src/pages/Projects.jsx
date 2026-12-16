@@ -36,7 +36,7 @@ function Projects() {
   const [refresh, setRefresh] = useState(0);
   const projectRows = useCrmResource(crmApi.getProjects, [], refresh);
   const boardColumns = columns.map(column => column.key !== "name" ? column : {
-    ...column, render: (name, row) => row.magicbricksId
+    ...column, render: (name, row) => row.hasDetails || row.magicbricksId
       ? <Button sx={{ textTransform: "none", textAlign: "left", p: 0 }} onClick={() => setDialog(row)}>{name}</Button>
       : name,
   });
@@ -63,12 +63,13 @@ function Projects() {
         eyebrow="Delivery"
         title="Projects"
         description="Review developments, manage assignments and track project status."
-        actionLabel="Import from Magicbricks"
-        onAction={() => setDialog({})}
+        actionLabel="Add project"
+        onAction={() => setEditing("new")}
+        secondaryAction={<Button variant="outlined" onClick={() => setDialog({})}>Import from Magicbricks</Button>}
         actionIcon={<AddRoundedIcon />}
       />
 
-      {editing && <ProjectEditor id={editing} close={()=>setEditing(null)} saved={()=>{
+      {editing && <ProjectEditor id={editing === "new" ? null : editing} close={()=>setEditing(null)} saved={()=>{
         setEditing(null);
         setRefresh(value=>value+1);
       }}/>}
@@ -105,7 +106,7 @@ function Projects() {
         <Grid size={{ xs: 12 }}>
           <SectionCard
             title="Project board"
-            subtitle="Select a project to review it or use the pencil to edit. Saving an imported project as Active publishes it on the website unless it is blacklisted."
+            subtitle="Select a project to review it or use the pencil to edit. Active manual and imported projects appear on the website unless blacklisted."
           >
             <DataTable
               rowActions={[{label:"Edit project",icon:<EditRoundedIcon/>,disabled:(_, dirty)=>dirty, onClick:row=>setEditing(row.id)}]}

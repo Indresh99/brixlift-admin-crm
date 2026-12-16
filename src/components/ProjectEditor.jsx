@@ -3,7 +3,7 @@ import { Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, 
   MenuItem, Stack, TextField, Typography } from "@mui/material";
 import { crmApi } from "../services/crmApi";
 import { emitToast } from "../toast/toastEvents";
-import { projectChanges, projectForm, readPath, withField } from "../utils/projectEdit";
+import { newProjectPayload, projectChanges, projectForm, readPath, withField } from "../utils/projectEdit";
 
 const sections = {
   "Project management": [
@@ -64,13 +64,15 @@ function Field({ spec, value, change }) {
 }
 
 export default function ProjectEditor({ id, close, saved }) {
-  const [original,setOriginal] = useState(null);
+  const creating = id == null;
+  const [original,setOriginal] = useState(() => creating ? { name:"", status:"Review", details:{} } : null);
   const [edits,setEdits] = useState({});
   const [error,setError] = useState("");
   const [busy,setBusy] = useState("");
   const [discard,setDiscard] = useState(false);
 
   useEffect(()=>{
+    if (id == null) return;
     let active = true;
     crmApi.getProject(id).then(row=>{ if(active) setOriginal(projectForm(row)); })
       .catch(err=>{ if(active) setError(err.message); });
@@ -87,11 +89,12 @@ export default function ProjectEditor({ id, close, saved }) {
     if (busy || !original) return;
     setError("");
     try {
-      const patch = projectChanges(original,edits);
+      const patch = creating ? newProjectPayload(edits) : projectChanges(original,edits);
       if (!Object.keys(patch).length) return close();
       setBusy("Saving changes…");
-      await crmApi.editProject(id,patch);
-      emitToast("Project updated.","success");
+      if (creating) await crmApi.createProject(patch);
+      else await crmApi.editProject(id,patch);
+      emitToast(creating ? "Project created." : "Project updated.","success");
       saved();
     } catch(err) { setError(err.message); }
     finally { setBusy(""); }
@@ -151,7 +154,7 @@ export default function ProjectEditor({ id, close, saved }) {
   }
 
   return <Dialog open fullWidth maxWidth="md" onClose={busy?undefined:cancel}>
-    <DialogTitle>Edit project</DialogTitle>
+    <DialogTitle>{creating ? "Add project" : "Edit project"}</DialogTitle>
     <DialogContent dividers>
       {!original && !error && <LinearProgress/>}
       {original && <Box component="form" id="edit-project" onSubmit={save}>
@@ -161,7 +164,7 @@ export default function ProjectEditor({ id, close, saved }) {
             "This project will be hidden from the public catalogue."}</Alert>}
           {Object.entries(sections).map(([title,fields],index)=>{
             if(index && !original.details) return null;
-            return <Box component="details" key={title} sx={panel} open={index===0}>
+            return <Box component="details" key={title} sx={panel} open={index===0 || (creating && index===1)}>
               <summary>{title}</summary>
               <Box sx={{...grid,mt:2}}>{fields.map(spec=>{
                 const path = (index?"details.":"")+spec[0];
@@ -202,7 +205,7 @@ export default function ProjectEditor({ id, close, saved }) {
     {busy && <Box role="status" sx={{px:3}}>{busy}<LinearProgress/></Box>}
     <DialogActions>
       <Button onClick={cancel} disabled={!!busy}>Cancel</Button>
-      <Button variant="contained" type="submit" form="edit-project" disabled={!dirty || !!busy}>Save changes</Button>
+      <Button variant="contained" type="submit" form="edit-project" disabled={!dirty || !!busy}>{creating ? "Create project" : "Save changes"}</Button>
     </DialogActions>
     <Dialog open={discard} onClose={()=>setDiscard(false)}>
       <DialogTitle>Discard unsaved changes?</DialogTitle>

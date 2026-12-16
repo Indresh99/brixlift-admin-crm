@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { projectChanges, projectForm, withField } from "../src/utils/projectEdit.js";
+import { newProjectPayload, projectChanges, projectForm, withField } from "../src/utils/projectEdit.js";
 
 const original = projectForm({name:"Homes", budget:"₹ 1 Cr", budgetAmount:10000200,
   deadlineDate:"2027-01-01",status:"Review", details:{price:{min:1,max:100},bedrooms:[2,3],
@@ -26,4 +26,16 @@ test("validates edits before submitting",()=>{
   assert.throws(()=>projectChanges(original,{name:" "}),/project name/);
   assert.throws(()=>projectChanges(original,{"details.price.min":101}),/Minimum price/);
   assert.throws(()=>projectChanges(original,{"details.bedrooms":"2,3BHK"}),/bedroom counts/);
+});
+
+test("manual creation defaults to Review and preserves nested fields and uploads", () => {
+  assert.throws(() => newProjectPayload({}), /project name/);
+  assert.throws(() => newProjectPayload({name:" "}), /project name/);
+  assert.deepEqual(newProjectPayload({name:" Pine "}), {name:"Pine",status:"Review"});
+  const url = "https://bucket.test/logo.png";
+  const payload = newProjectPayload({name:"Pine",status:"Active","details.bedrooms":"2,3",
+    "details.developer.logo":url,"details.developer.name":"Builder","details.gallery.photos":[{link:url}]});
+  assert.deepEqual(payload, {name:"Pine",status:"Active",details:{
+    bedrooms:[2,3],developer:{name:"Builder",logo:url},gallery:{photos:[{link:url}]}
+  }});
 });

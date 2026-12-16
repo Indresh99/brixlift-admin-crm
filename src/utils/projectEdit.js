@@ -34,3 +34,9 @@ export function projectChanges(original, edits) {
   }
   return patch;
 }
+
+export function newProjectPayload(edits) {
+  const changes = projectChanges({}, edits);
+  if (!changes.name) throw Error("Enter a project name.");
+  return { status: "Review", ...changes };
+}
