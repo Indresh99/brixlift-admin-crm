@@ -48,6 +48,9 @@ function ProjectRecord({ data, saved }) {
       <Typography variant="h5" fontWeight={800}>{data.name}</Typography>
       <Typography color="text.secondary">{projectSummary(data)}</Typography>
     </Box>
+    {saved && data.media_warnings?.length > 0 && <Alert severity="warning">
+      The source no longer had {data.media_warnings.length} optional files. See Media warnings below for details.
+    </Alert>}
     {facts.length > 0 && <Box sx={{ display: "grid", gap: 2, gridTemplateColumns: "repeat(auto-fit, minmax(120px, 1fr))" }}>
       {facts.map(([name, value]) => <Box key={name}>
         <Typography variant="caption" color="text.secondary">{name}</Typography>

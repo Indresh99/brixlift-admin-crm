@@ -28,4 +28,4 @@ Owners, admins and managers can use **Projects → Import from Magicbricks**. Se
 
 Open the imported name on the board for the S3 gallery, brochure, unit plans, developer, RERA, specifications, price trends, locality and other fields from the project details response. Non-file links and embedded videos are omitted. The CRM status starts at Review, independently of construction status. Manager imports are assigned to the importing manager. A project import creates no public property listings.
 
-Property and project media must be accessible to the backend. A failed file transfer prevents the record from being saved. Existing rows are not bulk migrated.
+Property and project media must be accessible to the backend. Missing optional amenity icons, developer logos and related-project files (HTTP 404 or 410) appear under Media warnings. Project gallery, plan, brochure and S3 failures still block the save. Errors identify the field, file and failing stage. Existing rows are not bulk migrated.
