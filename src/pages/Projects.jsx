@@ -1,3 +1,6 @@
+import { useState } from "react";
+import Button from "@mui/material/Button";
+import ProjectDialog from "../components/ProjectDialog";
 import AddRoundedIcon from "@mui/icons-material/AddRounded";
 import AssignmentTurnedInRoundedIcon from "@mui/icons-material/AssignmentTurnedInRounded";
 import PendingActionsRoundedIcon from "@mui/icons-material/PendingActionsRounded";
@@ -26,7 +29,14 @@ const columns = [
 ];
 
 function Projects() {
-  const projectRows = useCrmResource(crmApi.getProjects, []);
+  const [dialog, setDialog] = useState(null);
+  const [refresh, setRefresh] = useState(0);
+  const projectRows = useCrmResource(crmApi.getProjects, [], refresh);
+  const boardColumns = columns.map(column => column.key !== "name" ? column : {
+    ...column, render: (name, row) => row.magicbricksId
+      ? <Button sx={{ textTransform: "none", textAlign: "left", p: 0 }} onClick={() => setDialog(row)}>{name}</Button>
+      : name,
+  });
   const liveProjects = projectRows.filter((project) => project.status !== "Closed").length;
   const reviewProjects = projectRows.filter(
     (project) => project.status === "Review",
@@ -46,11 +56,14 @@ function Projects() {
       <PageHeader
         eyebrow="Delivery"
         title="Projects"
-        description="Keep CRM implementation work, customer deliverables, and internal initiatives moving on time."
-        // actionLabel="New project"
+        description="Review developments, manage assignments and track project status."
+        actionLabel="Import from Magicbricks"
+        onAction={() => setDialog({})}
         actionIcon={<AddRoundedIcon />}
       />
 
+      {dialog && <ProjectDialog projectId={dialog.id} close={() => setDialog(null)}
+        onSaved={() => setRefresh(value => value + 1)} />}
       <Grid container spacing={2.5}>
         <Grid size={{ xs: 12, md: 4 }}>
           <StatCard
@@ -81,10 +94,10 @@ function Projects() {
         <Grid size={{ xs: 12 }}>
           <SectionCard
             title="Project board"
-            subtitle="Delivery work sorted by deadline and risk"
+            subtitle="Select an imported project name to view its details and media."
           >
             <DataTable
-              columns={columns}
+              columns={boardColumns}
               rows={projectRows}
               onRowUpdate={updateProject}
             />

@@ -8,7 +8,7 @@ Sort property results by date, price or rate per square foot. Select a [result p
 
 Location cards show sample listing photos for the selected city or locality. Landmark previews use the surrounding locality. Project cards use project photos. Visible similar listings with missing or broken images fall back to the property details endpoint. Preview photos are for browsing only.
 
-**Review import** fetches property details. The [mapper](../../src/utils/magicbricks.js) preloads the [property editor](../../src/pages/PropertyEditor.jsx) with a single configuration. Check missing fields, image permissions and pricing before saving. Images remain external links. The editor uses `MB-<listing ID>` as the unique property code. Reimporting the same code fails instead of updating an existing property.
+**Review import** fetches property details. The [mapper](../../src/utils/magicbricks.js) preloads the [property editor](../../src/pages/PropertyEditor.jsx) with a single configuration. Check missing fields, image permissions and pricing before saving. On save, the backend copies Magicbricks images and PDF brochures to Brixlift S3. Other sources must be uploaded first. The editor uses `MB-<listing ID>` as the unique property code. Reimporting the same code fails instead of updating an existing property.
 
 Only **Save property** sends `POST /api/properties`. The default status is DRAFT. Public API reads may include drafts, so only save content suitable for public access.
 
@@ -21,3 +21,11 @@ The [editor](../../src/components/PropertyInsights.jsx) accepts optional public 
 Expand Nearby places to review names, categories and distances in km. Expand Monthly rates to compare project and locality prices in INR per square foot. Leave gaps blank. Check maintenance amount, frequency and basis against the original listing. Review descriptions for personal information before saving. These fields are part of the public detail response.
 
 Run `node --test test/*.test.js` for both import and editor payload checks.
+
+## Project imports
+
+Owners, admins and managers can use **Projects → Import from Magicbricks**. Search by city and optional locality or enter a project ID or URL. Select **Review**, check the development, permissions and gallery counts, then choose **Import project**. The [dialog](../../src/components/ProjectDialog.jsx) sends only the project ID and polls the authenticated import job. An import can take several minutes. If disconnected, refresh Projects before retrying.
+
+Open the imported name on the board for the S3 gallery, brochure, unit plans, developer, RERA, specifications, price trends, locality and other fields from the project details response. Non-file links and embedded videos are omitted. The CRM status starts at Review, independently of construction status. Manager imports are assigned to the importing manager. A project import creates no public property listings.
+
+Property and project media must be accessible to the backend. A failed file transfer prevents the record from being saved. Existing rows are not bulk migrated.

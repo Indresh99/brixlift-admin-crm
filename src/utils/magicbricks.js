@@ -110,6 +110,8 @@ export function mapMagicbricks(record) {
     liftAvailable: amenities.includes("LIFT"),
     parkingAvailable: amenities.includes("RESERVED_PARKING"),
     powerBackup: amenities.includes("POWER_BACKUP"),
+    brochureUrl: typeof project?.brochure === "string" && /^https?:\/\//i.test(project.brochure)
+      ? project.brochure : "",
     mainImageUrl: photos[0] || "",
     imageUrls: photos,
     listedBy: { owner: "OWNER", agent: "AGENT", builder: "BUILDER" }[record.lister?.type?.toLowerCase()] || "",

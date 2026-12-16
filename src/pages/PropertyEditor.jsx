@@ -524,7 +524,7 @@ function PropertyEditor() {
         {imported && (
           <Alert severity="warning">
             Review Magicbricks listing {imported.propertyCode} before saving. Check pricing,
-            property type, contact details and permission to use linked images.
+            property type, contact details and permission to copy media. Images and brochures are copied to Brixlift S3 before saving.
             Saved listings can appear in the public API even with Draft status.
           </Alert>
         )}
@@ -1078,7 +1078,7 @@ function PropertyEditor() {
 
         <SectionCard
           title="Images"
-          subtitle="Upload to S3 or paste existing image URLs"
+          subtitle="Upload to S3 or paste Brixlift or Magicbricks image URLs"
         >
           <Grid container spacing={2}>
             <Grid size={{ xs: 12 }}>

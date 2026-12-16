@@ -170,7 +170,7 @@ function AppBarBrix() {
           aria-label="Open navigation"
           edge="start"
           onClick={openMobileMenu}
-          sx={{ display: { xs: "inline-flex", md: "none" } }}
+          sx={{ display: { xs: "inline-flex", lg: "none" } }}
         >
           <MenuRoundedIcon />
         </IconButton>
@@ -215,7 +215,7 @@ function AppBarBrix() {
           direction="row"
           alignItems="center"
           spacing={0.5}
-          sx={{ display: { xs: "none", md: "flex" } }}
+          sx={{ display: { xs: "none", lg: "flex" }, minWidth: 0, overflowX: "auto" }}
         >
           {visibleRoutes.map((item) => (
             <Button
@@ -224,7 +224,8 @@ function AppBarBrix() {
               to={item.path}
               color="inherit"
               sx={{
-                px: 1.4,
+                px: 1.2,
+                flexShrink: 0,
                 minWidth: 0,
                 borderRadius: 1.5,
                 color: "text.secondary",
@@ -254,7 +255,7 @@ function AppBarBrix() {
             border: "1px solid",
             borderColor: "divider",
             borderRadius: 2,
-            display: { xs: "none", lg: "flex" },
+            display: { xs: "none", xl: "flex" },
             height: 40,
             minWidth: 280,
             px: 1.5,
