@@ -37,7 +37,7 @@ function Projects() {
       ? <Button sx={{ textTransform: "none", textAlign: "left", p: 0 }} onClick={() => setDialog(row)}>{name}</Button>
       : name,
   });
-  const liveProjects = projectRows.filter((project) => project.status !== "Closed").length;
+  const liveProjects = projectRows.filter((project) => project.status === "Active").length;
   const reviewProjects = projectRows.filter(
     (project) => project.status === "Review",
   ).length;
@@ -49,6 +49,9 @@ function Projects() {
       manager: row.manager,
       budget: parseIndianMoney(row.budget),
       status: row.status,
+    }).then(updated => {
+      setRefresh(value => value + 1);
+      return updated;
     });
 
   return (
@@ -67,9 +70,9 @@ function Projects() {
       <Grid container spacing={2.5}>
         <Grid size={{ xs: 12, md: 4 }}>
           <StatCard
-            title="Live projects"
+            title="Active projects"
             value={String(liveProjects)}
-            change={monthChange(projectRows, (project) => project.status !== "Closed")}
+            change={monthChange(projectRows, (project) => project.status === "Active")}
             icon={<AssignmentTurnedInRoundedIcon />}
           />
         </Grid>
@@ -94,7 +97,7 @@ function Projects() {
         <Grid size={{ xs: 12 }}>
           <SectionCard
             title="Project board"
-            subtitle="Select an imported project name to view its details and media."
+            subtitle="Select a project to review its details. Saving an imported project as Active publishes it on the website unless it is blacklisted."
           >
             <DataTable
               columns={boardColumns}
