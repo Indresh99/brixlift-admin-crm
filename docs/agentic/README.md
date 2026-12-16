@@ -13,3 +13,11 @@ Location cards show sample listing photos for the selected city or locality. Lan
 Only **Save property** sends `POST /api/properties`. The default status is DRAFT. Public API reads may include drafts, so only save content suitable for public access.
 
 Run `node --test test/magicbricks.test.js`, `npm run lint` and `npm run build` from the CRM root.
+
+### Property details
+
+The [editor](../../src/components/PropertyInsights.jsx) accepts optional public facts on both new and existing properties. The [import mapper](../../src/utils/propertyInsights.js) separates unit availability from project possession and keeps all month-only dates at month precision. Use the exact possession date field when a day is known. Additional amenities and highlights use one line per entry.
+
+Expand Nearby places to review names, categories and distances in km. Expand Monthly rates to compare project and locality prices in INR per square foot. Leave gaps blank. Check maintenance amount, frequency and basis against the original listing. Review descriptions for personal information before saving. These fields are part of the public detail response.
+
+Run `node --test test/*.test.js` for both import and editor payload checks.

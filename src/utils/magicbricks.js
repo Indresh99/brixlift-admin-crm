@@ -1,3 +1,5 @@
+import { importInsights } from "./propertyInsights.js";
+
 function photoUrl(value) {
   if (typeof value !== "string") return null;
   if (/^https:\/\/(?:[\w-]+\.)*(?:staticmb|magicbricks)\.com\//i.test(value)) return value;
@@ -52,11 +54,28 @@ export function mapMagicbricks(record) {
   if (!/^\d+$/.test(record?.id)) throw new Error("Missing Magicbricks listing ID.");
   const { location, project, price, area, possession } = record;
   const type = propertyType(record.property_type);
-  const amenities = (record.amenities || []).map(item => item.name?.toUpperCase().replace(/\W+/g, "_"))
-    .filter(name => ["LIFT", "POWER_BACKUP", "SWIMMING_POOL", "CLUB_HOUSE", "GYM", "CCTV",
-      "RESERVED_PARKING", "VISITOR_PARKING", "PARK", "RAINWATER_HARVESTING"].includes(name));
+  const aliases = {
+    POWER_BACK_UP: "POWER_BACKUP", GYMNASIUM: "GYM", INTERCOM_FACILITY: "INTERCOM",
+    RAIN_WATER_HARVESTING: "RAINWATER_HARVESTING", SERVICE_GOODS_LIFT: "SERVICE_LIFT",
+    BANK_ATM: "ATM", WASTE_DISPOSAL: "WASTE_MANAGEMENT", LAUNDRY_SERVICE: "LAUNDRY",
+  };
+  const supported = new Set(["LIFT", "POWER_BACKUP", "SWIMMING_POOL", "CLUB_HOUSE", "GYM",
+    "CCTV", "RESERVED_PARKING", "VISITOR_PARKING", "PARK", "RAINWATER_HARVESTING",
+    "CONFERENCE_ROOM", "MAINTENANCE_STAFF", ...Object.values(aliases)]);
+  const amenities = [], extras = [];
+  for (const item of record.amenities || []) {
+    const name = item?.name?.trim();
+    if (!name) continue;
+    const key = name.toUpperCase().replace(/\W+/g, "_");
+    const code = aliases[key] || key;
+    if (supported.has(code)) {
+      if (!amenities.includes(code)) amenities.push(code);
+    } else if (!extras.includes(name)) extras.push(name);
+  }
   const photos = magicbricksPhotos(record);
   return {
+    insights: importInsights(record, extras),
+    securityAvailable: extras.includes("Security"),
     propertyCode: "MB-" + record.id,
     title: record.title || "",
     projectName: project?.name || "",

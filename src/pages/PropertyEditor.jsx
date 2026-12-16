@@ -1,3 +1,5 @@
+import PropertyInsights from "../components/PropertyInsights";
+import { insightsPayload } from "../utils/propertyInsights";
 import AddRoundedIcon from "@mui/icons-material/AddRounded";
 import ArrowBackRoundedIcon from "@mui/icons-material/ArrowBackRounded";
 import CloseRoundedIcon from "@mui/icons-material/CloseRounded";
@@ -783,6 +785,8 @@ function PropertyEditor() {
           </Grid>
         </SectionCard>
 
+        <PropertyInsights value={form.insights ?? {}}
+          onChange={insights => setForm(current => ({ ...current, insights }))} />
         <SectionCard title="Location" subtitle="Address and map coordinates">
           <Grid container spacing={2}>
             <Field
@@ -1560,7 +1564,7 @@ function toForm(property) {
     brochureUrl: property.brochureUrl || "",
     promoVideoUrl: property.promoVideoUrl || "",
     amenities:
-      property.amenities && property.amenities.length > 0
+      Array.isArray(property.amenities)
         ? property.amenities.map(normalizeAmenity).filter(Boolean)
         : defaultAmenities,
     contactName: property.contactName || property.contact_name || "",
@@ -1587,6 +1591,7 @@ function toPayload(form) {
   const primaryConfiguration = configurations[0] || {};
 
   return {
+    insights: insightsPayload(form.insights),
     propertyCode: cleanString(form.propertyCode),
     title: cleanString(form.title),
     projectName: cleanString(form.projectName),
