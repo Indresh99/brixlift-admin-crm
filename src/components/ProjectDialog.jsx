@@ -72,7 +72,8 @@ function ProjectRecord({ data, saved }) {
   </Stack>;
 }
 
-export default function ProjectDialog({ projectId, close, onSaved }) {
+export default function ProjectDialog({ projectId, close, onSaved, edit }) {
+  const [savedId, setSavedId] = useState(projectId);
   const [city, setCity] = useState("Pune");
   const [locality, setLocality] = useState("");
   const [reference, setReference] = useState("");
@@ -108,6 +109,7 @@ export default function ProjectDialog({ projectId, close, onSaved }) {
     run("Copying media to S3. Large galleries may take a few minutes.", async () => {
       const id = await importProject(crmApi, record.id, wait);
       onSaved();
+      setSavedId(id);
       setSaved(true);
       setRecord(null);
       setRecord((await crmApi.getProject(id)).details);
@@ -151,6 +153,7 @@ export default function ProjectDialog({ projectId, close, onSaved }) {
     <DialogActions>
       {record && !saved && <Button disabled={!!busy} sx={{ mr: "auto" }} onClick={() => { setRecord(null); setError(""); }}>Back</Button>}
       <Button disabled={!!busy} onClick={close}>Close</Button>
+      {saved && savedId && <Button variant="contained" disabled={!!busy} onClick={() => edit(savedId)}>Edit project</Button>}
       {record && !saved && <Button disabled={!!busy || !record.id} variant="contained" onClick={save}>Import project</Button>}
     </DialogActions>
   </Dialog>;

@@ -1,3 +1,5 @@
+import EditRoundedIcon from "@mui/icons-material/EditRounded";
+import ProjectEditor from "../components/ProjectEditor";
 import { useState } from "react";
 import Button from "@mui/material/Button";
 import ProjectDialog from "../components/ProjectDialog";
@@ -29,6 +31,7 @@ const columns = [
 ];
 
 function Projects() {
+  const [editing, setEditing] = useState(null);
   const [dialog, setDialog] = useState(null);
   const [refresh, setRefresh] = useState(0);
   const projectRows = useCrmResource(crmApi.getProjects, [], refresh);
@@ -44,15 +47,15 @@ function Projects() {
   const riskyProjects = projectRows.filter(
     (project) => project.status === "At risk",
   ).length;
-  const updateProject = (id, row) =>
-    crmApi.updateProject(id, {
-      manager: row.manager,
-      budget: parseIndianMoney(row.budget),
-      status: row.status,
-    }).then(updated => {
-      setRefresh(value => value + 1);
-      return updated;
-    });
+  const updateProject = async (id, draft) => {
+    const row = projectRows.find(item => item.id === id);
+    const changes = {};
+    for (const key of ["manager", "budget", "status"]) {
+      if (draft[key] !== row[key]) changes[key] = key === "budget" ? parseIndianMoney(draft[key]) : draft[key];
+    }
+    await crmApi.updateProject(id, changes);
+    setRefresh(value => value + 1);
+  };
 
   return (
     <>
@@ -65,7 +68,12 @@ function Projects() {
         actionIcon={<AddRoundedIcon />}
       />
 
+      {editing && <ProjectEditor id={editing} close={()=>setEditing(null)} saved={()=>{
+        setEditing(null);
+        setRefresh(value=>value+1);
+      }}/>}
       {dialog && <ProjectDialog projectId={dialog.id} close={() => setDialog(null)}
+        edit={id => { setDialog(null); setEditing(id); }}
         onSaved={() => setRefresh(value => value + 1)} />}
       <Grid container spacing={2.5}>
         <Grid size={{ xs: 12, md: 4 }}>
@@ -97,9 +105,10 @@ function Projects() {
         <Grid size={{ xs: 12 }}>
           <SectionCard
             title="Project board"
-            subtitle="Select a project to review its details. Saving an imported project as Active publishes it on the website unless it is blacklisted."
+            subtitle="Select a project to review it or use the pencil to edit. Saving an imported project as Active publishes it on the website unless it is blacklisted."
           >
             <DataTable
+              rowActions={[{label:"Edit project",icon:<EditRoundedIcon/>,disabled:(_, dirty)=>dirty, onClick:row=>setEditing(row.id)}]}
               columns={boardColumns}
               rows={projectRows}
               onRowUpdate={updateProject}

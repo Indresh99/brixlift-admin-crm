@@ -333,7 +333,7 @@ function DataTable({
                             <IconButton
                               size="small"
                               onClick={() => action.onClick(row)}
-                              disabled={action.disabled?.(row)}
+                              disabled={action.disabled?.(row, Boolean(drafts[row.id]))}
                               aria-label={action.label}
                             >
                               {action.icon}

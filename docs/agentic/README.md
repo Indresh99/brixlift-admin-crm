@@ -29,3 +29,11 @@ Owners, admins and managers can use **Projects → Import from Magicbricks**. Se
 Open the imported name on the board for the S3 gallery, brochure, unit plans, developer, RERA, specifications, price trends, locality and other fields from the project details response. Non-file links and embedded videos are omitted. The CRM status starts at Review, independently of construction status. Manager imports are assigned to the importing manager. An import starts in Review. Saving an imported project as Active publishes it in the frontend-s3 Projects catalogue unless blacklisted. Any other status removes it. No individual property listings are created. GET /api/projects/{id} returns the same nested details assembled from mapped database columns.
 
 Property and project media must be accessible to the backend. Missing optional amenity icons, developer logos and related-project files (HTTP 404 or 410) appear under Media warnings. Project gallery, plan, brochure and S3 failures still block the save. Errors identify the field, file and failing stage. Existing rows are not bulk migrated.
+
+## Editing projects
+
+In Projects, select the pencil in the Actions column or **Edit project** on an imported project's detail view. Save pending inline edits first. The [editor](../../src/components/ProjectEditor.jsx) loads the latest record, including unformatted budget and deadline. All projects support name, CRM status, manager display name, budget, deadline and notes. Changing the display name does not reassign access.
+
+For imported projects, expand the sections to edit development details, pricing, RERA, location, developer, amenities, unit plans, nearby places and FAQs. The construction status is independent of CRM publication status. Bedroom counts, RERA numbers and banks accept comma-separated values. Use **Make cover** to move a photo to the first position. Uploads go to Brixlift S3 immediately. Removing a file from the form or cancelling an edit does not delete the stored file.
+
+**Save changes** sends only [changed fields](../../src/utils/projectEdit.js). Changes to Active projects appear on the next public page load. Source IDs, blacklist flags, ratings, price history and import diagnostics remain read-only.

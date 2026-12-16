@@ -1,0 +1,212 @@
+import { useEffect, useState } from "react";
+import { Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, LinearProgress,
+  MenuItem, Stack, TextField, Typography } from "@mui/material";
+import { crmApi } from "../services/crmApi";
+import { emitToast } from "../toast/toastEvents";
+import { projectChanges, projectForm, readPath, withField } from "../utils/projectEdit";
+
+const sections = {
+  "Project management": [
+    ["name","Project name"], ["status","CRM status","status"], ["manager","Manager display name"],
+    ["deadline","Deadline","date"], ["budget","Internal budget (₹)","number"], ["notes","Internal notes","long"],
+  ],
+  "Development": [
+    ["status","Construction status"], ["property_type","Property type"], ["project_type","Project type"],
+    ["configurations","Configurations"], ["bedrooms","Bedroom counts, comma separated","list"],
+    ["total_units","Total units","count"], ["towers","Towers","count"], ["floors","Floors","count"],
+    ["area.value","Land area","number"], ["area.unit","Area unit"],
+    ["launched","Launch","month"], ["possession_by","Possession","month"],
+    ["description","Overview","long"], ["specifications_text","Specifications","long"],
+  ],
+  "Pricing and approvals": [
+    ["price.min","Minimum price (₹)","number"], ["price.max","Maximum price (₹)","number"],
+    ["price.per_sqft_min","Minimum ₹ per sq ft","number"], ["price.per_sqft_max","Maximum ₹ per sq ft","number"],
+    ["price.display","Price label"], ["rera.ids","RERA numbers, comma separated","list"],
+    ["approved_by_banks","Approved banks, comma separated","list"],
+  ],
+  "Location": [
+    ["location.locality.name","Locality"], ["location.city.name","City"], ["location.state","State"],
+    ["location.pincode","PIN code"], ["location.latitude","Latitude","coordinate"], ["location.longitude","Longitude","coordinate"],
+    ["location.address","Address","long"], ["locality.introduction","Neighbourhood overview","long"],
+    ["locality.physical_infrastructure","Physical infrastructure","long"],
+    ["locality.social_infrastructure","Social infrastructure","long"], ["locality.nearby_hubs","Employment hubs","long"],
+  ],
+  "Developer": [
+    ["developer.name","Developer name"], ["developer.experience_years","Experience in years","count"],
+    ["developer.total_projects","Total projects","count"], ["developer.ongoing_projects","Ongoing projects","count"],
+    ["developer.completed_projects","Completed projects","count"], ["developer.about","About the developer","long"],
+  ],
+};
+const groups = [
+  ["amenities","Amenities","amenity",[["name","Amenity"]]],
+  ["unit_plans","Unit plans","plan",[["configuration","Configuration"],["carpet_area.value","Carpet area","number"],["carpet_area.unit","Unit"]]],
+  ["locality.nearby_places","Nearby places","place",[["name","Place"],["category","Category"],["distance_km","Distance (km)","number"]]],
+  ["faqs","FAQs","question",[["question","Question","long"],["answer","Answer","long"]]],
+];
+const grid = { display:"grid", gap:2, gridTemplateColumns:{xs:"1fr",sm:"repeat(2,minmax(0,1fr))"} };
+const panel = { border:1, borderColor:"divider", borderRadius:2, p:2, "& summary":{cursor:"pointer",fontWeight:700} };
+
+function Field({ spec, value, change }) {
+  const [key,label,kind] = spec;
+  const numeric = ["number","coordinate","count"].includes(kind);
+  return <TextField size="small" label={label} required={key==="name"} fullWidth
+    sx={{gridColumn:kind==="long" || kind==="list" ? "1/-1" : "auto"}}
+    value={Array.isArray(value) ? value.join(", ") : value ?? ""}
+    type={numeric ? "number" : ["date","month"].includes(kind) ? kind : "text"}
+    multiline={kind==="long"} minRows={3} maxRows={8} select={kind==="status"}
+    slotProps={{inputLabel:{shrink:true},htmlInput:numeric ? {min:kind==="coordinate"?undefined:0,step:kind==="count"?1:"any"}:{}}}
+    onChange={event => {
+      const raw = event.target.value;
+      change(numeric ? raw === "" ? null : Number(raw) : raw);
+    }}>
+    {kind==="status" && ["Planning","Active","Review","At risk","Closed"].map(s=><MenuItem key={s} value={s}>{s}</MenuItem>)}
+  </TextField>;
+}
+
+export default function ProjectEditor({ id, close, saved }) {
+  const [original,setOriginal] = useState(null);
+  const [edits,setEdits] = useState({});
+  const [error,setError] = useState("");
+  const [busy,setBusy] = useState("");
+  const [discard,setDiscard] = useState(false);
+
+  useEffect(()=>{
+    let active = true;
+    crmApi.getProject(id).then(row=>{ if(active) setOriginal(projectForm(row)); })
+      .catch(err=>{ if(active) setError(err.message); });
+    return ()=>{active=false;};
+  },[id]);
+
+  const get = path => Object.hasOwn(edits,path) ? edits[path] : readPath(original,path);
+  const set = (path,value) => setEdits(prev=>({...prev,[path]:value}));
+  const dirty = Object.keys(edits).length > 0;
+  const cancel = () => dirty ? setDiscard(true) : close();
+
+  async function save(event) {
+    event.preventDefault();
+    if (busy || !original) return;
+    setError("");
+    try {
+      const patch = projectChanges(original,edits);
+      if (!Object.keys(patch).length) return close();
+      setBusy("Saving changes…");
+      await crmApi.editProject(id,patch);
+      emitToast("Project updated.","success");
+      saved();
+    } catch(err) { setError(err.message); }
+    finally { setBusy(""); }
+  }
+
+  function upload(label, apply, multiple=false, pdf=false) {
+    return <Button component="label" variant="outlined" size="small" disabled={!!busy}>{label}
+      <input hidden type="file" accept={pdf?"application/pdf":"image/jpeg,image/png"} multiple={multiple}
+        onChange={async event=>{
+          const files = Array.from(event.target.files);
+          event.target.value="";
+          if(!files.length) return;
+          setBusy("Uploading to S3…");
+          setError("");
+          try {
+            const result = pdf ? [(await crmApi.uploadPropertyBrochure(files[0],get("name"))).url]
+              : (await crmApi.uploadPropertyImages(files,get("name"))).urls;
+            if(result?.length!==files.length || !result.every(Boolean)) throw Error("Incomplete upload. Retry before saving.");
+            apply(result);
+          } catch(err) { setError(err.message); }
+          finally { setBusy(""); }
+        }} />
+    </Button>;
+  }
+
+  function single(label,url,change,pdf=false) {
+    return <Stack spacing={1} sx={{alignItems:"flex-start"}}>
+      <Typography variant="subtitle2">{label}</Typography>
+      {url && <a href={url} target="_blank" rel="noreferrer">{pdf?"View PDF":<img src={url} height="76" alt={label}/>}</a>}
+      <Stack direction="row" spacing={1}>
+        {upload(url?"Replace":"Upload",urls=>change(urls[0]),false,pdf)}
+        {url && <Button color="error" onClick={()=>change(null)}>Remove</Button>}
+      </Stack>
+    </Stack>;
+  }
+
+  function gallery(key,label) {
+    const path = "details.gallery."+key;
+    const rows = get(path) || [];
+    const photos = key==="photos";
+    return <Box component="details" sx={panel} key={key}>
+      <summary>{label} ({rows.length})</summary>
+      <Box sx={{my:2}}>{upload("Add images",urls=>set(path,[...rows,...urls.map(url=>photos?{link:url}:url)]),true)}</Box>
+      <Box sx={{...grid,gridTemplateColumns:"repeat(auto-fill,minmax(190px,1fr))"}}>
+        {rows.map((item,i)=><Stack key={i} spacing={1}>
+          <Box component="img" loading="lazy" alt={item.caption || label} src={photos?item.link:item}
+            sx={{width:"100%",height:124,objectFit:"contain",bgcolor:"action.hover"}} />
+          {photos && <TextField label="Caption" size="small" value={item.caption || ""}
+            onChange={event=>set(path,rows.map((x,j)=>i===j?{...x,caption:event.target.value}:x))}/>}
+          <Stack direction="row" sx={{justifyContent:"space-between"}}>
+            {photos && <Button size="small" disabled={!i || !!busy} onClick={()=>set(path,[item,...rows.filter((_,j)=>i!==j)])}>{i?"Make cover":"Cover"}</Button>}
+            <Button color="error" size="small" onClick={()=>set(path,rows.filter((_,j)=>i!==j))}>Remove</Button>
+          </Stack>
+        </Stack>)}
+      </Box>
+    </Box>;
+  }
+
+  return <Dialog open fullWidth maxWidth="md" onClose={busy?undefined:cancel}>
+    <DialogTitle>Edit project</DialogTitle>
+    <DialogContent dividers>
+      {!original && !error && <LinearProgress/>}
+      {original && <Box component="form" id="edit-project" onSubmit={save}>
+        <Box component="fieldset" disabled={!!busy} sx={{border:0,p:0,m:0,minWidth:0,display:"grid",gap:2}}>
+          {original.details && <Alert severity="info">{original.details.is_blacklisted ? "This project is blacklisted and cannot be published." :
+            get("status")==="Active" ? "Saving publishes these project details. Manager, budget, deadline and notes stay private." :
+            "This project will be hidden from the public catalogue."}</Alert>}
+          {Object.entries(sections).map(([title,fields],index)=>{
+            if(index && !original.details) return null;
+            return <Box component="details" key={title} sx={panel} open={index===0}>
+              <summary>{title}</summary>
+              <Box sx={{...grid,mt:2}}>{fields.map(spec=>{
+                const path = (index?"details.":"")+spec[0];
+                return <Field key={path} spec={spec} value={get(path)} change={value=>set(path,value)}/>;
+              })}</Box>
+            </Box>;
+          })}
+          {original.details && <>
+            <Typography fontWeight={700}>Media</Typography>
+            <Box sx={grid}>
+              {single("Brochure",get("details.gallery.brochure"),url=>set("details.gallery.brochure",url),true)}
+              {single("Developer logo",get("details.developer.logo"),url=>set("details.developer.logo",url))}
+            </Box>
+            {gallery("photos","Project photos")}
+            {gallery("floor_plans","Floor plan images")}
+            {gallery("construction_photos","Construction photos")}
+            {groups.map(([key,label,noun,fields])=>{
+              const path="details."+key;
+              const rows=get(path) || [];
+              return <Box component="details" key={key} sx={panel}>
+                <summary>{label} ({rows.length})</summary>
+                {rows.map((row,i)=>{
+                  const change=(field,value)=>set(path,rows.map((r,j)=>i===j?withField(r,field,value):r));
+                  return <Box key={i} sx={{...grid,mt:2,mb:1,pb:1,borderBottom:1,borderColor:"divider"}}>
+                    {fields.map(spec=><Field key={spec[0]} spec={spec} value={readPath(row,spec[0])} change={v=>change(spec[0],v)}/>)}
+                    {key==="unit_plans" && single("Plan image",row.floor_plan,url=>change("floor_plan",url))}
+                    <Button color="error" sx={{justifySelf:"start"}} onClick={()=>set(path,rows.filter((_,j)=>i!==j))}>Remove {noun}</Button>
+                  </Box>;
+                })}
+                <Button onClick={()=>set(path,[...rows,{}])}>Add {noun}</Button>
+              </Box>;
+            })}
+          </>}
+        </Box>
+      </Box>}
+    </DialogContent>
+    {error && <Alert severity="error">{error}</Alert>}
+    {busy && <Box role="status" sx={{px:3}}>{busy}<LinearProgress/></Box>}
+    <DialogActions>
+      <Button onClick={cancel} disabled={!!busy}>Cancel</Button>
+      <Button variant="contained" type="submit" form="edit-project" disabled={!dirty || !!busy}>Save changes</Button>
+    </DialogActions>
+    <Dialog open={discard} onClose={()=>setDiscard(false)}>
+      <DialogTitle>Discard unsaved changes?</DialogTitle>
+      <DialogActions><Button onClick={()=>setDiscard(false)}>Keep editing</Button><Button color="error" onClick={close}>Discard</Button></DialogActions>
+    </Dialog>
+  </Dialog>;
+}
