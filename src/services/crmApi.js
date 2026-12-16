@@ -17,7 +17,7 @@ export const authStorage = {
   },
 };
 
-async function request(path, options = {}) {
+async function request(path, options = {}, silent = false) {
   const headers = new Headers(options.headers);
   const token = authStorage.getToken();
 
@@ -33,9 +33,9 @@ async function request(path, options = {}) {
 
   if (!response.ok) {
     const message = await readErrorMessage(response);
-    emitToast(message);
+    if (!silent) emitToast(message);
     const error = new Error(message);
-    error.toastShown = true;
+    error.toastShown = !silent;
     throw error;
   }
 
@@ -115,6 +115,10 @@ function deleteRequest(path, body) {
 }
 
 export const crmApi = {
+  magicbricks: (path, params) =>
+    request(`/magicbricks/${path}?${new URLSearchParams(params)}`),
+  magicbricksPreview: (path, params, signal) =>
+    request(`/magicbricks/${path}?${new URLSearchParams(params)}`, { signal }, true),
   login: (payload) => post("/auth/login", payload),
   signup: (payload) => post("/auth/signup", payload),
   getMe: () => request("/me"),

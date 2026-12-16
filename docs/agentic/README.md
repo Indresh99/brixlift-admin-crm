@@ -1,0 +1,15 @@
+# Admin CRM property imports
+
+In **Properties → Import from Magicbricks**, search by city and locality or select **Property by ID or URL**. Use project or agent listings and similar properties to find individual listings. Project details, reviews, RERA records and locality trends are for reference.
+
+[MagicbricksImport](../../src/components/MagicbricksImport.jsx) calls the authenticated backend through [crmApi](../../src/services/crmApi.js). The backend must be able to reach the scraper. Its default address is `http://127.0.0.1:8000`. Set the Spring property `magicbricks.base-url` or environment variable `MAGICBRICKS_BASEURL` if running separately. Keep the scraper on a private network.
+
+Sort property results by date, price or rate per square foot. Select a [result photo](../../src/components/MagicbricksCard.jsx) to browse the available images with the arrow buttons or keyboard. **Back to results** restores the previous search after exploring related listings.
+
+Location cards show sample listing photos for the selected city or locality. Landmark previews use the surrounding locality. Project cards use project photos. Visible similar listings with missing or broken images fall back to the property details endpoint. Preview photos are for browsing only.
+
+**Review import** fetches property details. The [mapper](../../src/utils/magicbricks.js) preloads the [property editor](../../src/pages/PropertyEditor.jsx) with a single configuration. Check missing fields, image permissions and pricing before saving. Images remain external links. The editor uses `MB-<listing ID>` as the unique property code. Reimporting the same code fails instead of updating an existing property.
+
+Only **Save property** sends `POST /api/properties`. The default status is DRAFT. Public API reads may include drafts, so only save content suitable for public access.
+
+Run `node --test test/magicbricks.test.js`, `npm run lint` and `npm run build` from the CRM root.

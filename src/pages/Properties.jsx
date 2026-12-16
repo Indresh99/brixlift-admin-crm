@@ -15,6 +15,8 @@ import { useNavigate } from "react-router-dom";
 import DataTable from "../components/DataTable";
 import PageHeader from "../components/PageHeader";
 import SectionCard from "../components/SectionCard";
+import MagicbricksImport from "../components/MagicbricksImport";
+import Stack from "@mui/material/Stack";
 import StatCard from "../components/StatCard";
 import useCrmResource from "../hooks/useCrmResource";
 import { crmApi } from "../services/crmApi";
@@ -120,6 +122,8 @@ function Properties() {
             title="Property list"
             subtitle="Limited listing data from the properties table"
             action={
+              <Stack direction={{ xs: "column", sm: "row" }} spacing={1}>
+              <MagicbricksImport />
               <Button
                 variant="contained"
                 startIcon={<AddRoundedIcon />}
@@ -128,6 +132,7 @@ function Properties() {
               >
                 Add property
               </Button>
+              </Stack>
             }
           >
             <DataTable columns={columns} rows={propertyRows} rowActions={rowActions} />
