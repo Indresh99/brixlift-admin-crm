@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { Alert, Box, Button, Checkbox, Dialog, DialogActions, DialogContent, DialogTitle,
   LinearProgress, MenuItem, Stack, TextField, Typography } from "@mui/material";
 import { crmApi } from "../services/crmApi";
@@ -47,10 +47,20 @@ function Review({path,add,photos,onDirty}) {
   const [refresh,setRefresh]=useState(0);
   const [dirty,setDirty]=useState(false);
   const [busy,setBusy]=useState(false);
+  // Only consume a job started here. Reopening a completed review must never
+  // put deliberately removed photos back into the gallery.
+  const [pending,setPending]=useState(false);
+  const finishApproval=useEffectEvent(result=>{
+    if (!pending) return;
+    if (result.state==="COMPLETED") {
+      add(result.pages);
+      setPending(false);
+    } else if (result.state==="FAILED") setPending(false);
+  });
   useEffect(()=>{
-    onDirty(dirty);
+    onDirty(pending ? "preparing" : dirty || busy);
     return ()=>onDirty(false);
-  },[dirty,onDirty]);
+  },[dirty,busy,pending,onDirty]);
   useEffect(()=>{
     let active=true,timer;
     async function poll() {
@@ -58,6 +68,7 @@ function Review({path,add,photos,onDirty}) {
         const result=await crmApi.brochureJob(path);
         if (!active) return;
         setJob(result);
+        finishApproval(result);
         if (result.pages) {
           setPages(result.pages.map(pageForm));
           setDirty(false);
@@ -73,6 +84,7 @@ function Review({path,add,photos,onDirty}) {
     try {
       if(retry) await crmApi.retryBrochure(path);
       else await crmApi.reviewBrochure(path,pages,approve);
+      setPending(retry ? job.task==="APPROVE" : approve);
       setDirty(false);
       setJob(null);
       setRefresh(n=>n+1);
@@ -104,11 +116,11 @@ function Review({path,add,photos,onDirty}) {
         </TextField>
         <Button onClick={()=>update(p=>visible.includes(p)&&p.decision!=="EXCLUDED",{decision:"SELECTED"})}>Select visible</Button>
         <Button onClick={()=>update(p=>p.decision==="SELECTED",{decision:"UNREVIEWED"})}>Clear selection</Button>
-        <Button disabled={busy||!dirty} onClick={()=>submit(false)}>Save review</Button>
-        <Button variant="contained" disabled={!selected||busy} onClick={()=>submit(true)}>Approve {selected} {selected===1?"page":"pages"}</Button>
+        <Button disabled={busy||!dirty} onClick={()=>submit(false)}>Save review only</Button>
+        <Button variant="contained" disabled={!selected||busy} onClick={()=>submit(true)}>Approve {selected} {selected===1?"page":"pages"} and add to gallery</Button>
       </Stack>
       {job.state==="COMPLETED" && !dirty && <Alert severity="success" action={fresh.length>0 && <Button onClick={()=>add(fresh)}>Add to gallery</Button>}>
-        {fresh.length ? "Images ready. Add them to the gallery, then save the project." : "Approved images are in the gallery."}
+        {fresh.length ? "Some approved images are outside the gallery. Add them if you want them included." : "Approved images are in Project photos. Save project changes to update the website."}
       </Alert>}
       <Box sx={{display:"grid",gridTemplateColumns:"repeat(auto-fill,minmax(165px,1fr))",gap:1.5,maxHeight:520,overflowY:"auto"}}>
         {visible.map(p=><Box key={p.page} sx={{p:1,border:1,borderRadius:2,borderColor:p.decision==="SELECTED"?"primary.main":"divider",bgcolor:p.decision==="SELECTED"?"action.selected":"background.paper"}}>

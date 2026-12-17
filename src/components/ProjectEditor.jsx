@@ -71,7 +71,8 @@ export default function ProjectEditor({ id, close, saved }) {
   const [edits,setEdits] = useState({});
   const [error,setError] = useState("");
   const [busy,setBusy] = useState("");
-  const [reviewDirty,setReviewDirty] = useState(false);
+  const [reviewState,setReviewState] = useState(false);
+  const reviewDirty = Boolean(reviewState);
   const [session,setSession] = useState(null);
   const [discard,setDiscard] = useState(false);
 
@@ -116,7 +117,7 @@ export default function ProjectEditor({ id, close, saved }) {
   }
 
   function upload(label, apply, multiple=false, category="gallery") {
-    return <Button component="label" variant="outlined" size="small" disabled={!!busy}>{label}
+    return <Button component="label" variant="outlined" size="small" disabled={!!busy || reviewState==="preparing"}>{label}
       <input hidden type="file" accept={category==="video"?"video/mp4":category==="brochure"?"application/pdf":"image/jpeg,image/png,image/webp"} multiple={multiple}
         onChange={async event=>{
           const files = Array.from(event.target.files);
@@ -213,7 +214,7 @@ export default function ProjectEditor({ id, close, saved }) {
               {single("Project video (MP4)",get("details.gallery.video"),url=>set("details.gallery.video",url),"video")}
             </Box>
             {session && get("details.gallery.brochure") && <BrochureReview key={get("details.gallery.brochure")}
-              session={session} onDirty={setReviewDirty} reviewDirty={reviewDirty} url={get("details.gallery.brochure")} photos={get("details.gallery.photos") || []}
+              session={session} onDirty={setReviewState} reviewDirty={reviewDirty} url={get("details.gallery.brochure")} photos={get("details.gallery.photos") || []}
               add={pages=>set("details.gallery.photos",mergePages(get("details.gallery.photos") || [],pages))}/>}
             {gallery("photos","Project photos")}
             {gallery("floor_plans","Floor plan images")}
@@ -242,7 +243,7 @@ export default function ProjectEditor({ id, close, saved }) {
     {busy && <Box role="status" sx={{px:3}}>{busy}<LinearProgress/></Box>}
     <DialogActions>
       <Button onClick={cancel} disabled={!!busy}>Cancel</Button>
-      {reviewDirty && <Typography variant="caption">Save or approve the brochure review first.</Typography>}
+      {reviewDirty && <Typography variant="caption">{reviewState==="preparing" ? "Adding approved pages to Project photos…" : "Save or approve the brochure review first."}</Typography>}
       <Button variant="contained" type="submit" form="edit-project" disabled={!dirty || !!busy || reviewDirty}>{creating ? "Create project" : "Save changes"}</Button>
     </DialogActions>
     <Dialog open={discard} onClose={()=>setDiscard(false)}>
