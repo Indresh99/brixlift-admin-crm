@@ -41,3 +41,11 @@ In Projects, select the pencil in the Actions column or **Edit project** on a ma
 For manual and imported projects, expand the sections to edit development details, pricing, RERA, location, developer, amenities, unit plans, nearby places and FAQs. The construction status is independent of CRM publication status. Bedroom counts, RERA numbers and banks accept comma-separated values. Use **Make cover** to move a photo to the first position. Uploads go to Brixlift S3 immediately. Removing a file from the form or cancelling an edit does not delete the stored file.
 
 **Save changes** sends only [changed fields](../../src/utils/projectEdit.js). Changes to Active projects appear on the next public page load. Source IDs, blacklist flags, ratings, price history and import diagnostics remain read-only.
+
+## Reviewing project brochures
+
+Open a catalogue project for editing or add one manually. Upload the PDF under Media. The [review panel](../../src/components/BrochureReview.jsx) polls conversion and loads thumbnails as they enter view. Select a thumbnail to zoom, trim original edges, rotate and set the category, caption and alternative text. Exclude pages with watermarks or other unwanted content. Restore returns a page to unreviewed. Select visible skips exclusions.
+
+Choose **Save review** to retain decisions without creating gallery images. **Approve** prepares selected images. After processing, choose **Add to gallery**, check **Project photos**, drag to reorder or use **Move earlier** and **Make cover**. Save the project to publish changes according to its CRM status. Approval and gallery publication are separate. Removing an already published image requires **Remove** in the gallery. The PDF itself stays unchanged and remains downloadable if attached.
+
+A replacement PDF gets a separate review. The version selector opens previous reviews without changing the linked PDF. Save decisions before switching. Retry transient failures, or replace a locked or invalid file. The default limits are 200 pages and 100 MiB per PDF. Project images accept JPEG, PNG and WebP up to 24 MiB. Optional MP4 uploads allow 100 MiB. Cancelled new-project uploads expire after 24 hours of inactivity. Files for saved projects are retained.

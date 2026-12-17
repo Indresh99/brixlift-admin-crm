@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, LinearProgress,
   MenuItem, Stack, TextField, Typography } from "@mui/material";
+import BrochureReview from "./BrochureReview";
+import { categories, mergePages, movePhoto } from "../utils/projectMedia";
 import { crmApi } from "../services/crmApi";
 import { emitToast } from "../toast/toastEvents";
 import { newProjectPayload, projectChanges, projectForm, readPath, withField } from "../utils/projectEdit";
@@ -69,12 +71,24 @@ export default function ProjectEditor({ id, close, saved }) {
   const [edits,setEdits] = useState({});
   const [error,setError] = useState("");
   const [busy,setBusy] = useState("");
+  const [reviewDirty,setReviewDirty] = useState(false);
+  const [session,setSession] = useState(null);
   const [discard,setDiscard] = useState(false);
 
   useEffect(()=>{
     if (id == null) return;
     let active = true;
-    crmApi.getProject(id).then(row=>{ if(active) setOriginal(projectForm(row)); })
+    crmApi.getProject(id).then(async row=>{
+      if (!active) return;
+      setOriginal(projectForm(row));
+      if (row.details?.gallery?.brochure) {
+        setBusy("Loading brochure…");
+        try {
+          const space=await crmApi.openMedia(id,row.name);
+          if(active) setSession(space.id);
+        } finally { if(active) setBusy(""); }
+      }
+    })
       .catch(err=>{ if(active) setError(err.message); });
     return ()=>{active=false;};
   },[id]);
@@ -82,17 +96,18 @@ export default function ProjectEditor({ id, close, saved }) {
   const get = path => Object.hasOwn(edits,path) ? edits[path] : readPath(original,path);
   const set = (path,value) => setEdits(prev=>({...prev,[path]:value}));
   const dirty = Object.keys(edits).length > 0;
-  const cancel = () => dirty ? setDiscard(true) : close();
+  const cancel = () => dirty || reviewDirty ? setDiscard(true) : close();
 
   async function save(event) {
     event.preventDefault();
     if (busy || !original) return;
+    if (reviewDirty) return setError("Save or approve your brochure review before saving the project.");
     setError("");
     try {
       const patch = creating ? newProjectPayload(edits) : projectChanges(original,edits);
       if (!Object.keys(patch).length) return close();
       setBusy("Saving changes…");
-      if (creating) await crmApi.createProject(patch);
+      if (creating) await crmApi.createProject(session ? {...patch,mediaSession:session} : patch);
       else await crmApi.editProject(id,patch);
       emitToast(creating ? "Project created." : "Project updated.","success");
       saved();
@@ -100,9 +115,9 @@ export default function ProjectEditor({ id, close, saved }) {
     finally { setBusy(""); }
   }
 
-  function upload(label, apply, multiple=false, pdf=false) {
+  function upload(label, apply, multiple=false, category="gallery") {
     return <Button component="label" variant="outlined" size="small" disabled={!!busy}>{label}
-      <input hidden type="file" accept={pdf?"application/pdf":"image/jpeg,image/png"} multiple={multiple}
+      <input hidden type="file" accept={category==="video"?"video/mp4":category==="brochure"?"application/pdf":"image/jpeg,image/png,image/webp"} multiple={multiple}
         onChange={async event=>{
           const files = Array.from(event.target.files);
           event.target.value="";
@@ -110,8 +125,13 @@ export default function ProjectEditor({ id, close, saved }) {
           setBusy("Uploading to S3…");
           setError("");
           try {
-            const result = pdf ? [(await crmApi.uploadPropertyBrochure(files[0],get("name"))).url]
-              : (await crmApi.uploadPropertyImages(files,get("name"))).urls;
+            const token = session || (await crmApi.openMedia(id,get("name"))).id;
+            setSession(token);
+            const result = [];
+            for (const file of files) {
+              setBusy("Uploading file "+(result.length+1)+" of "+files.length+"…");
+              result.push((await crmApi.uploadProjectMedia(token,file,category)).url);
+            }
             if(result?.length!==files.length || !result.every(Boolean)) throw Error("Incomplete upload. Retry before saving.");
             apply(result);
           } catch(err) { setError(err.message); }
@@ -120,13 +140,13 @@ export default function ProjectEditor({ id, close, saved }) {
     </Button>;
   }
 
-  function single(label,url,change,pdf=false) {
+  function single(label,url,change,category="floor-plan") {
     return <Stack spacing={1} sx={{alignItems:"flex-start"}}>
       <Typography variant="subtitle2">{label}</Typography>
-      {url && <a href={url} target="_blank" rel="noreferrer">{pdf?"View PDF":<img src={url} height="76" alt={label}/>}</a>}
+      {url && <a href={url} target="_blank" rel="noreferrer">{category==="brochure"?"View PDF":category==="video"?"View MP4":<img src={url} height="76" alt={label}/>}</a>}
       <Stack direction="row" spacing={1}>
-        {upload(url?"Replace":"Upload",urls=>change(urls[0]),false,pdf)}
-        {url && <Button color="error" onClick={()=>change(null)}>Remove</Button>}
+        {category==="brochure" && reviewDirty ? <Typography variant="caption">Save review to replace the PDF.</Typography> : upload(url?"Replace":"Upload",urls=>change(urls[0]),false,category)}
+        {url && <Button disabled={category==="brochure" && reviewDirty} color="error" onClick={()=>change(null)}>Remove</Button>}
       </Stack>
     </Stack>;
   }
@@ -137,13 +157,26 @@ export default function ProjectEditor({ id, close, saved }) {
     const photos = key==="photos";
     return <Box component="details" sx={panel} key={key}>
       <summary>{label} ({rows.length})</summary>
-      <Box sx={{my:2}}>{upload("Add images",urls=>set(path,[...rows,...urls.map(url=>photos?{link:url}:url)]),true)}</Box>
+      <Box sx={{my:2}}>{upload("Add images",urls=>set(path,photos ? mergePages(rows,urls.map(url=>({url,decision:"SELECTED",category:"gallery"}))) :
+        [...new Set([...rows,...urls])]),true,photos?"gallery":key==="floor_plans"?"floor-plan":"construction")}</Box>
       <Box sx={{...grid,gridTemplateColumns:"repeat(auto-fill,minmax(190px,1fr))"}}>
-        {rows.map((item,i)=><Stack key={i} spacing={1}>
-          <Box component="img" loading="lazy" alt={item.caption || label} src={photos?item.link:item}
+        {rows.map((item,i)=><Stack key={i} spacing={1} onDragOver={e=>e.preventDefault()} onDrop={e=>{
+            e.preventDefault();
+            const idx=e.dataTransfer.getData("application/x-"+key);
+            if(idx) set(path,movePhoto(rows,Number(idx),i));
+          }}>
+          <Box component="img" draggable onDragStart={e=>e.dataTransfer.setData("application/x-"+key,String(i))} loading="lazy" alt={item.caption || label} src={photos?item.link:item}
             sx={{width:"100%",height:124,objectFit:"contain",bgcolor:"action.hover"}} />
           {photos && <TextField label="Caption" size="small" value={item.caption || ""}
             onChange={event=>set(path,rows.map((x,j)=>i===j?{...x,caption:event.target.value}:x))}/>}
+          {photos && <>
+            <TextField label="Alternative text" size="small" value={item.alt || ""}
+              onChange={event=>set(path,rows.map((x,j)=>i===j?{...x,alt:event.target.value}:x))}/>
+            <TextField select label="Category" size="small" value={item.category || "gallery"}
+              onChange={event=>set(path,rows.map((x,j)=>i===j?{...x,category:event.target.value}:x))}>
+              {categories.map(c=><MenuItem key={c} value={c}>{c}</MenuItem>)}</TextField>
+          </>}
+          <Button size="small" disabled={!i} onClick={()=>set(path,movePhoto(rows,i,i-1))}>Move earlier</Button>
           <Stack direction="row" sx={{justifyContent:"space-between"}}>
             {photos && <Button size="small" disabled={!i || !!busy} onClick={()=>set(path,[item,...rows.filter((_,j)=>i!==j)])}>{i?"Make cover":"Cover"}</Button>}
             <Button color="error" size="small" onClick={()=>set(path,rows.filter((_,j)=>i!==j))}>Remove</Button>
@@ -175,9 +208,13 @@ export default function ProjectEditor({ id, close, saved }) {
           {original.details && <>
             <Typography fontWeight={700}>Media</Typography>
             <Box sx={grid}>
-              {single("Brochure",get("details.gallery.brochure"),url=>set("details.gallery.brochure",url),true)}
-              {single("Developer logo",get("details.developer.logo"),url=>set("details.developer.logo",url))}
+              {single("Brochure",get("details.gallery.brochure"),url=>set("details.gallery.brochure",url),"brochure")}
+              {single("Developer logo",get("details.developer.logo"),url=>set("details.developer.logo",url),"logo")}
+              {single("Project video (MP4)",get("details.gallery.video"),url=>set("details.gallery.video",url),"video")}
             </Box>
+            {session && get("details.gallery.brochure") && <BrochureReview key={get("details.gallery.brochure")}
+              session={session} onDirty={setReviewDirty} reviewDirty={reviewDirty} url={get("details.gallery.brochure")} photos={get("details.gallery.photos") || []}
+              add={pages=>set("details.gallery.photos",mergePages(get("details.gallery.photos") || [],pages))}/>}
             {gallery("photos","Project photos")}
             {gallery("floor_plans","Floor plan images")}
             {gallery("construction_photos","Construction photos")}
@@ -205,7 +242,8 @@ export default function ProjectEditor({ id, close, saved }) {
     {busy && <Box role="status" sx={{px:3}}>{busy}<LinearProgress/></Box>}
     <DialogActions>
       <Button onClick={cancel} disabled={!!busy}>Cancel</Button>
-      <Button variant="contained" type="submit" form="edit-project" disabled={!dirty || !!busy}>{creating ? "Create project" : "Save changes"}</Button>
+      {reviewDirty && <Typography variant="caption">Save or approve the brochure review first.</Typography>}
+      <Button variant="contained" type="submit" form="edit-project" disabled={!dirty || !!busy || reviewDirty}>{creating ? "Create project" : "Save changes"}</Button>
     </DialogActions>
     <Dialog open={discard} onClose={()=>setDiscard(false)}>
       <DialogTitle>Discard unsaved changes?</DialogTitle>

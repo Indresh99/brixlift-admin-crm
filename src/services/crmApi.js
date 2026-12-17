@@ -147,6 +147,18 @@ export const crmApi = {
     requestBlob(`/leads/excel/download${toQueryString(filters)}`),
   getCustomers: () => request("/customers"),
   updateCustomer: (id, payload) => patch(`/customers/${id}`, payload),
+  openMedia: (id,name) => post("/projects/media?" + new URLSearchParams(id ? {project:id} : {name:name || "project"}),{}),
+  uploadProjectMedia: (session,file,category) => {
+    const data = new FormData();
+    data.append("file",file);
+    data.append("category",category);
+    return postForm(`/projects/media/${session}`,data);
+  },
+  brochures: session => request(`/projects/media/${session}/brochures`),
+  brochureJob: path => request(path),
+  pagePreview: (path,page,full,signal) => requestBlob(`${path}/${page}?full=${full}`,{signal}),
+  reviewBrochure: (path,pages,approve) => post(`${path}/review?approve=${approve}`,pages),
+  retryBrochure: path => post(path+"/retry",{}),
   getProject: id => request(`/projects/${id}`),
   importProject: project => post("/projects/imports", { project }),
   importStatus: token => request(`/projects/imports/${token}`),
