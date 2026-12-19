@@ -1008,7 +1008,6 @@ function Leads() {
                   "LinkedIn",
                   "Walk-in",
                   "99Acres",
-                  "MagicBricks",
                   "Instagram",
                   "Other",
                 ].map((source) => (

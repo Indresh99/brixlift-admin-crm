@@ -2,49 +2,22 @@ import { useEffect, useState } from "react";
 import { Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, LinearProgress,
   MenuItem, Stack, TextField, Typography } from "@mui/material";
 import BrochureReview from "./BrochureReview";
+import ProjectReferenceMedia from "./ProjectReferenceMedia";
 import { categories, mergePages, movePhoto } from "../utils/projectMedia";
 import { crmApi } from "../services/crmApi";
 import { emitToast } from "../toast/toastEvents";
 import { newProjectPayload, projectChanges, projectForm, readPath, withField } from "../utils/projectEdit";
+
+import { groups, detailSections } from "../utils/projectFields";
 
 const sections = {
   "Project management": [
     ["name","Project name"], ["status","CRM status","status"], ["manager","Manager display name"],
     ["deadline","Deadline","date"], ["budget","Internal budget (₹)","number"], ["notes","Internal notes","long"],
   ],
-  "Development": [
-    ["status","Construction status"], ["property_type","Property type"], ["project_type","Project type"],
-    ["configurations","Configurations"], ["bedrooms","Bedroom counts, comma separated","list"],
-    ["total_units","Total units","count"], ["towers","Towers","count"], ["floors","Floors","count"],
-    ["area.value","Land area","number"], ["area.unit","Area unit"],
-    ["launched","Launch","month"], ["possession_by","Possession","month"],
-    ["description","Overview","long"], ["specifications_text","Specifications","long"],
-  ],
-  "Pricing and approvals": [
-    ["price.min","Minimum price (₹)","number"], ["price.max","Maximum price (₹)","number"],
-    ["price.per_sqft_min","Minimum ₹ per sq ft","number"], ["price.per_sqft_max","Maximum ₹ per sq ft","number"],
-    ["price.display","Price label"], ["rera.ids","RERA numbers, comma separated","list"],
-    ["approved_by_banks","Approved banks, comma separated","list"],
-  ],
-  "Location": [
-    ["location.locality.name","Locality"], ["location.city.name","City"], ["location.state","State"],
-    ["location.pincode","PIN code"], ["location.latitude","Latitude","coordinate"], ["location.longitude","Longitude","coordinate"],
-    ["location.address","Address","long"], ["locality.introduction","Neighbourhood overview","long"],
-    ["locality.physical_infrastructure","Physical infrastructure","long"],
-    ["locality.social_infrastructure","Social infrastructure","long"], ["locality.nearby_hubs","Employment hubs","long"],
-  ],
-  "Developer": [
-    ["developer.name","Developer name"], ["developer.experience_years","Experience in years","count"],
-    ["developer.total_projects","Total projects","count"], ["developer.ongoing_projects","Ongoing projects","count"],
-    ["developer.completed_projects","Completed projects","count"], ["developer.about","About the developer","long"],
-  ],
+  ...detailSections,
 };
-const groups = [
-  ["amenities","Amenities","amenity",[["name","Amenity"]]],
-  ["unit_plans","Unit plans","plan",[["configuration","Configuration"],["carpet_area.value","Carpet area","number"],["carpet_area.unit","Unit"]]],
-  ["locality.nearby_places","Nearby places","place",[["name","Place"],["category","Category"],["distance_km","Distance (km)","number"]]],
-  ["faqs","FAQs","question",[["question","Question","long"],["answer","Answer","long"]]],
-];
+
 const grid = { display:"grid", gap:2, gridTemplateColumns:{xs:"1fr",sm:"repeat(2,minmax(0,1fr))"} };
 const panel = { border:1, borderColor:"divider", borderRadius:2, p:2, "& summary":{cursor:"pointer",fontWeight:700} };
 
@@ -65,10 +38,10 @@ function Field({ spec, value, change }) {
   </TextField>;
 }
 
-export default function ProjectEditor({ id, close, saved }) {
+export default function ProjectEditor({ id, close, saved, imported }) {
   const creating = id == null;
   const [original,setOriginal] = useState(() => creating ? { name:"", status:"Review", details:{} } : null);
-  const [edits,setEdits] = useState({});
+  const [edits,setEdits] = useState(() => imported?.edits || {});
   const [error,setError] = useState("");
   const [busy,setBusy] = useState("");
   const [reviewState,setReviewState] = useState(false);
@@ -188,11 +161,12 @@ export default function ProjectEditor({ id, close, saved }) {
   }
 
   return <Dialog open fullWidth maxWidth="md" onClose={busy?undefined:cancel}>
-    <DialogTitle>{creating ? "Add project" : "Edit project"}</DialogTitle>
+    <DialogTitle>{imported ? "Review imported project" : creating ? "Add project" : "Edit project"}</DialogTitle>
     <DialogContent dividers>
       {!original && !error && <LinearProgress/>}
       {original && <Box component="form" id="edit-project" onSubmit={save}>
         <Box component="fieldset" disabled={!!busy} sx={{border:0,p:0,m:0,minWidth:0,display:"grid",gap:2}}>
+          {imported && <ProjectReferenceMedia media={imported.media} name={imported.edits.name} />}
           {original.details && <Alert severity="info">{original.details.is_blacklisted ? "This project is blacklisted and cannot be published." :
             get("status")==="Active" ? "Saving publishes these project details. Manager, budget, deadline and notes stay private." :
             "This project will be hidden from the public catalogue."}</Alert>}
