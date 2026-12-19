@@ -5,6 +5,15 @@ on:
     branches:
       - main
   workflow_dispatch:
+    inputs:
+      deploy:
+        description: Publish only after checking compatibility with the running API
+        type: boolean
+        default: false
+
+concurrency:
+  group: brixlift-crm-production
+  cancel-in-progress: false
 
 permissions:
   contents: read
@@ -81,8 +90,11 @@ jobs:
 
           terraform -chdir=terraform/prod show -json "$RUNNER_TEMP/site.tfplan" |
             jq -e 'all(.resource_changes[]?; (.change.actions | index("delete")) == null)' >/dev/null
-          terraform -chdir=terraform/prod apply -input=false "$RUNNER_TEMP/site.tfplan"
+      - name: Apply saved plan
+        if: github.ref == 'refs/heads/main' && inputs.deploy
+        run: terraform -chdir=terraform/prod apply -input=false "$RUNNER_TEMP/site.tfplan"
       - name: Read Terraform outputs
+        if: github.ref == 'refs/heads/main' && inputs.deploy
         id: tf
         run: |
           test "$(terraform -chdir=terraform/prod output -raw site_bucket_name)" = "$ADMIN_CRM_PROD_S3_BUCKET"
@@ -105,12 +117,15 @@ jobs:
         run: npm run build
 
       - name: Sync static files to S3
+        if: github.ref == 'refs/heads/main' && inputs.deploy
         run: aws s3 sync ./dist "s3://${{ steps.tf.outputs.bucket }}" --delete
 
       - name: Verify S3 upload
+        if: github.ref == 'refs/heads/main' && inputs.deploy
         run: aws s3 ls "s3://${{ steps.tf.outputs.bucket }}/index.html"
 
       - name: Invalidate CloudFront cache
+        if: github.ref == 'refs/heads/main' && inputs.deploy
         run: |
           aws cloudfront create-invalidation \
             --distribution-id "${{ steps.tf.outputs.distribution_id }}" \

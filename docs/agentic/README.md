@@ -53,3 +53,5 @@ A replacement PDF gets a separate review. The version selector opens previous re
 ## Account-specific hosting
 
 The production workflow uses AWS_ACCOUNT_ID, SITE_DOMAIN, TF_STATE_BUCKET, AWS_ROLE_TO_ASSUME and ADMIN_CRM_PROD_ACM_CERTIFICATE_ARN. Use a certificate in us-east-1 for admin-crm under the target zone. The bucket is brixlift-sydney-admin-crm followed by the account number. The Terraform state key is admin-crm/prod/terraform.tfstate. Run terraform test inside terraform/prod to exercise a separate account with a mock provider. The API uses HTTPS under the same zone. No browser code should call the scraper directly.
+
+During the website migration, pushes to main and ordinary manual runs plan and build only. Once the API supports the project and brochure endpoints, run Deploy To Prod on main with deploy enabled to publish the CRM bundle.
