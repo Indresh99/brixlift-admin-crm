@@ -1,45 +1,57 @@
-# Brixlift admin CRM agent guide
+# Admin CRM property imports
 
-The CRM is the staff workspace for managing property listings, leads, customers, and public blog and career content. The public website supplies buyer enquiries and reads published content from the same backend.
+In **Properties → Import from Magicbricks**, search by city and locality or select **Property by ID or URL**. Use project or agent listings and similar properties to find individual listings. Project details, reviews, RERA records and locality trends are for reference.
 
-[Architecture and roles](architecture.md) · [Staff flows](flows.md) · [CRM API methods](endpoints.md)
+[MagicbricksImport](../../src/components/MagicbricksImport.jsx) calls the authenticated backend through [crmApi](../../src/services/crmApi.js). The backend must be able to reach the scraper. Its default address is `http://127.0.0.1:8000`. Set the Spring property `magicbricks.base-url` or environment variable `MAGICBRICKS_BASEURL` if running separately. Keep the scraper on a private network.
 
-## Runtime and entry points
+Sort property results by date, price or rate per square foot. Select a [result photo](../../src/components/MagicbricksCard.jsx) to browse the available images with the arrow buttons or keyboard. **Back to results** restores the previous search after exploring related listings.
 
-- React and Vite with MUI, React Router, and Quill for blog editing. [`src/main.jsx`](../../src/main.jsx) mounts the router, authentication, and toast providers. [`App.jsx`](../../src/App.jsx) builds the route tree from [`routes.jsx`](../../src/routes.jsx). [AppLayout](../../src/components/AppLayout.jsx) and [AppBar](../../src/components/AppBar.jsx) provide the shared navigation.
-- [AuthContext](../../src/auth/AuthContext.jsx) manages login, first-owner signup, and local logout. [ProtectedRoute](../../src/components/ProtectedRoute.jsx) checks the session and [RoleRoute](../../src/components/RoleRoute.jsx) checks route roles. The API is the authority for data access and mutations.
-- [API config](../../src/config/api.js) accepts `VITE_API_BASE_URL` as an origin and appends `/api`. [crmApi](../../src/services/crmApi.js) attaches the bearer token, handles API errors, and exposes JSON, multipart, and download calls. Session state is stored in local storage. [useCrmResource](../../src/hooks/useCrmResource.js) loads a resource and refreshes when its loader or refresh key changes.
+Location cards show sample listing photos for the selected city or locality. Landmark previews use the surrounding locality. Project cards use project photos. Visible similar listings with missing or broken images fall back to the property details endpoint. Preview photos are for browsing only.
 
-## Find the right files
+**Review import** fetches property details. The [mapper](../../src/utils/magicbricks.js) preloads the [property editor](../../src/pages/PropertyEditor.jsx) with a single configuration. Check missing fields, image permissions and pricing before saving. On save, the backend copies Magicbricks images and PDF brochures to Brixlift S3. Other sources must be uploaded first. The editor uses `MB-<listing ID>` as the unique property code. Reimporting the same code fails instead of updating an existing property.
 
-| Task | Start here |
-| --- | --- |
-| Sign-in, sign-up, or route access | [AuthPage](../../src/pages/AuthPage.jsx), [AuthContext](../../src/auth/AuthContext.jsx), [route definitions](../../src/routes.jsx) |
-| Dashboard, leads, pipeline, or spreadsheet import/export | [Dashboard](../../src/pages/DashBoard.jsx), [Leads](../../src/pages/Leads.jsx), [CRM API client](../../src/services/crmApi.js) |
-| Customer records | [Customer](../../src/pages/Customer.jsx) and the customer methods in [crmApi](../../src/services/crmApi.js) |
-| Listings, edit form, or media uploads | [Properties](../../src/pages/Properties.jsx), [PropertyEditor](../../src/pages/PropertyEditor.jsx), and the property methods in [crmApi](../../src/services/crmApi.js) |
-| Blog publishing or careers | [Blogs](../../src/pages/Blogs.jsx), [Careers](../../src/pages/Careers.jsx) |
-| Staff, activity, notifications, or reporting | [Team](../../src/pages/Team.jsx), [Activities](../../src/pages/Activities.jsx), [Notifications](../../src/pages/Notifications.jsx), [Reports](../../src/pages/Reports.jsx) |
-| Company mailbox or lead imports | [Mail](../../src/pages/Mail.jsx) for Hostinger webmail, [Team](../../src/pages/Team.jsx) for CRM mail import settings, and the backend importer for automated lead intake |
+Only **Save property** sends `POST /api/properties`. The default status is DRAFT. Public API reads may include drafts, so only save content suitable for public access.
 
-Some source files predate the current routes. Use `routes.jsx` to check reachability. `Projects.jsx` and `Mail 2.jsx` currently have no registered route. Hidden routes such as property edit and notifications remain reachable where their role guard permits.
+Run `node --test test/magicbricks.test.js`, `npm run lint` and `npm run build` from the CRM root.
 
-## Cross-repository contracts
+### Property details
 
-- **Roles.** Dashboard, leads, customers, properties, activity, notifications, and mail appear for `OWNER`, `MANAGER`, and `SALES` where routed. Blogs, careers, team, and reports use owner and manager routes. Individual actions can have narrower backend checks. Review the server rule alongside UI changes.
-- **Leads.** The leads screen uses `GET /api/leads` for pagination, search, and `leadId` deep links. Website, manual, Excel, and 99acres email sources share the lead pipeline. Actions cover status, assignment, deletion, spreadsheet transfer, and customer conversion. The backend determines which leads staff can view, which actions they can take, and when conversion is allowed.
-- **Properties.** The editor submits the property DTO through the authenticated CRM API client. Image, brochure, and promo video calls use multipart property endpoints. An editor change can affect backend persistence and both the summary and detail views on the public site.
-- **Publishing.** CRM blogs use the `/api/blog-posts` family and careers use `/api/career-posts`. The website reads the public blog and careers routes. Blog editing includes rich text, a slug, and SEO fields. Changes to stored content or slugs can affect the public rendering, detail metadata, and sitemap.
+The [editor](../../src/components/PropertyInsights.jsx) accepts optional public facts on both new and existing properties. The [import mapper](../../src/utils/propertyInsights.js) separates unit availability from project possession and keeps all month-only dates at month precision. Use the exact possession date field when a day is known. Additional amenities and highlights use one line per entry.
 
-## Local checks and hosting
+Expand Nearby places to review names, categories and distances in km. Expand Monthly rates to compare project and locality prices in INR per square foot. Leave gaps blank. Check maintenance amount, frequency and basis against the original listing. Review descriptions for personal information before saving. These fields are part of the public detail response.
 
-```bash
-npm ci
-VITE_API_BASE_URL=http://localhost:8080 npm run dev
-npm run lint
-npm run build
-```
+Run `node --test test/*.test.js` for both import and editor payload checks.
 
-Vite defaults to port 5173. Run the backend with a disposable database when exercising login, roles, writes, uploads, or lead conversion. Check workflows with appropriate test accounts. For publish or property changes, confirm the affected record through the public website as well. [Package scripts](../../package.json) and [CI](../../.github/workflows/build-verify.yml) define the lint and build checks.
+## Adding a project manually
 
-Production runs at `admin-crm.brixlift.com`. [The deploy workflow](../../.github/workflows/deploy-prod.yml) builds `dist`, syncs it to private S3, and invalidates CloudFront. [Terraform](../../terraform/prod/main.tf) defines the distribution and the `index.html` fallback for client routes.
+Owners, admins and managers can choose **Projects → Add project**. Enter the name and use the same development, pricing, developer, location, media and plan controls as the editor. Upload a JPEG or PNG under Developer logo and a PDF under Brochure. Select **Create project** to save. Review is the default and Active publishes the development. No Magicbricks lookup or external ID is needed. Managers are assigned to their own new projects.
+
+## Project imports
+
+Choose **Projects → Import JSON** and select a file. The [importer](../../src/utils/projectExport.js) reads a single project, a wrapped `data` record or all entries in `data.results` locally. For multiple entries, the [picker](../../src/components/ProjectImport.jsx) lists the projects in file order. Search by name, developer or location and select a row to open the [editor](../../src/components/ProjectEditor.jsx). Discarding edits returns to the list. A single project opens directly. Only the selected project is created on save.
+
+Choose the thumbnail or image count to browse that project's gallery, including plans and construction photos. The count reflects distinct image links in the file, excluding developer logos. Older files with only a cover and image count need a fresh export with galleries. Choose **Review project** or the project name to edit it. **Files from export** also shows the developer logo. Open an image or brochure in a new tab to save it locally and upload it under **Media**. The browser loads previews directly from the source. Only manually uploaded assets are attached to the project.
+
+Review the editable project fields. Source IDs, ratings and internal management fields are excluded. CRM status starts at Review independently of construction status. **Create project** sends the reviewed request to `POST /api/projects/manual`. Active publishes the project in the catalogue.
+
+## Editing projects
+
+In Projects, select the pencil in the Actions column or **Edit project** on a manual or imported project's detail view. Save pending inline edits first. The [editor](../../src/components/ProjectEditor.jsx) loads the latest record, including unformatted budget and deadline. All projects support name, CRM status, manager display name, budget, deadline and notes. Changing the display name does not reassign access.
+
+For manual and imported projects, expand the sections to edit development details, pricing, RERA, location, developer, amenities, unit plans, nearby places and FAQs. The construction status is independent of CRM publication status. Bedroom counts, RERA numbers and banks accept comma-separated values. Use **Make cover** to move a photo to the first position. Uploads go to Brixlift S3 immediately. Removing a file from the form or cancelling an edit does not delete the stored file.
+
+**Save changes** sends only [changed fields](../../src/utils/projectEdit.js). Changes to Active projects appear on the next public page load. Source IDs, blacklist flags, ratings, price history and import diagnostics remain read-only.
+
+## Reviewing project brochures
+
+Open a catalogue project for editing or add one manually. Upload the PDF under Media. The [review panel](../../src/components/BrochureReview.jsx) polls conversion and loads thumbnails as they enter view. Select a thumbnail to zoom, trim original edges, rotate and set the category, caption and alternative text. Exclude pages with watermarks or other unwanted content. Restore returns a page to unreviewed. Select visible skips exclusions.
+
+Choose **Save review only** to retain decisions without creating gallery images. **Approve and add to gallery** prepares selected images and adds them to **Project photos** when processing finishes. Check the photos, drag to reorder or use **Move earlier** and **Make cover**. If you closed the editor during processing, use **Add to gallery** to recover missing approved images. Save the project to publish changes according to its CRM status. Approval and gallery publication are separate. Removing an already published image requires **Remove** in the gallery. The PDF itself stays unchanged and remains downloadable if attached.
+
+A replacement PDF gets a separate review. The version selector opens previous reviews without changing the linked PDF. Save decisions before switching. Retry transient failures, or replace a locked or invalid file. The default limits are 200 pages and 100 MiB per PDF. Project images accept JPEG, PNG and WebP up to 24 MiB. Optional MP4 uploads allow 100 MiB. Cancelled new-project uploads expire after 24 hours of inactivity. Files for saved projects are retained.
+
+## Account-specific hosting
+
+The production workflow uses AWS_ACCOUNT_ID, SITE_DOMAIN, TF_STATE_BUCKET, AWS_ROLE_TO_ASSUME and ADMIN_CRM_PROD_ACM_CERTIFICATE_ARN. Use a certificate in us-east-1 for admin-crm under the target zone. The bucket is brixlift-sydney-admin-crm followed by the account number. The Terraform state key is admin-crm/prod/terraform.tfstate. Run terraform test inside terraform/prod to exercise a separate account with a mock provider. The API uses HTTPS under the same zone. No browser code should call the scraper directly.
+
+During the website migration, pushes to main and ordinary manual runs plan and build only. Once the API supports the project and brochure endpoints, run Deploy To Prod on main with deploy enabled to publish the CRM bundle.

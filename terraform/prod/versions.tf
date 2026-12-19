@@ -10,10 +10,12 @@ terraform {
 }
 
 provider "aws" {
-  region = var.aws_region
+  allowed_account_ids = [var.account_id]
+  region              = var.aws_region
 }
 
 provider "aws" {
-  alias  = "us_east_1"
-  region = "us-east-1"
+  allowed_account_ids = [var.account_id]
+  alias               = "us_east_1"
+  region              = "us-east-1"
 }

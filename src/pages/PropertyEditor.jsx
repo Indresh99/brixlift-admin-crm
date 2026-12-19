@@ -1,3 +1,5 @@
+import PropertyInsights from "../components/PropertyInsights";
+import { insightsPayload } from "../utils/propertyInsights";
 import AddRoundedIcon from "@mui/icons-material/AddRounded";
 import ArrowBackRoundedIcon from "@mui/icons-material/ArrowBackRounded";
 import CloseRoundedIcon from "@mui/icons-material/CloseRounded";
@@ -17,7 +19,7 @@ import Switch from "@mui/material/Switch";
 import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useLocation, useNavigate, useParams } from "react-router-dom";
 import PageHeader from "../components/PageHeader";
 import SectionCard from "../components/SectionCard";
 import { crmApi } from "../services/crmApi";
@@ -224,7 +226,8 @@ function PropertyEditor() {
   const galleryImageInputRef = useRef(null);
   const brochureInputRef = useRef(null);
   const promoVideoInputRef = useRef(null);
-  const [form, setForm] = useState(emptyProperty);
+  const { state } = useLocation();
+  const [form, setForm] = useState(() => ({ ...emptyProperty, ...(state?.importedProperty || {}) }));
   const [savingProperty, setSavingProperty] = useState(false);
   const [uploadingMainImage, setUploadingMainImage] = useState(false);
   const [uploadingGalleryImages, setUploadingGalleryImages] = useState(false);
@@ -766,6 +769,8 @@ function PropertyEditor() {
           </Grid>
         </SectionCard>
 
+        <PropertyInsights value={form.insights ?? {}}
+          onChange={insights => setForm(current => ({ ...current, insights }))} />
         <SectionCard title="Location" subtitle="Address and map coordinates">
           <Grid container spacing={2}>
             <Field
@@ -1057,7 +1062,7 @@ function PropertyEditor() {
 
         <SectionCard
           title="Images"
-          subtitle="Upload to S3 or paste existing image URLs"
+          subtitle="Upload listing images to Brixlift S3"
         >
           <Grid container spacing={2}>
             <Grid size={{ xs: 12 }}>
@@ -1416,12 +1421,14 @@ function Field({
   multiline = false,
   inputMode,
   placeholder,
+  disabled = false,
   required = false,
 }) {
   return (
     <Grid size={{ xs: 12, md }}>
       <TextField
         name={name}
+        disabled={disabled}
         label={label}
         value={value ?? ""}
         onChange={onChange}
@@ -1541,7 +1548,7 @@ function toForm(property) {
     brochureUrl: property.brochureUrl || "",
     promoVideoUrl: property.promoVideoUrl || "",
     amenities:
-      property.amenities && property.amenities.length > 0
+      Array.isArray(property.amenities)
         ? property.amenities.map(normalizeAmenity).filter(Boolean)
         : defaultAmenities,
     contactName: property.contactName || property.contact_name || "",
@@ -1568,6 +1575,7 @@ function toPayload(form) {
   const primaryConfiguration = configurations[0] || {};
 
   return {
+    insights: insightsPayload(form.insights),
     propertyCode: cleanString(form.propertyCode),
     title: cleanString(form.title),
     projectName: cleanString(form.projectName),

@@ -17,7 +17,7 @@ export const authStorage = {
   },
 };
 
-async function request(path, options = {}) {
+async function request(path, options = {}, silent = false) {
   const headers = new Headers(options.headers);
   const token = authStorage.getToken();
 
@@ -33,9 +33,9 @@ async function request(path, options = {}) {
 
   if (!response.ok) {
     const message = await readErrorMessage(response);
-    emitToast(message);
+    if (!silent) emitToast(message);
     const error = new Error(message);
-    error.toastShown = true;
+    error.toastShown = !silent;
     throw error;
   }
 
@@ -143,7 +143,24 @@ export const crmApi = {
     requestBlob(`/leads/excel/download${toQueryString(filters)}`),
   getCustomers: () => request("/customers"),
   updateCustomer: (id, payload) => patch(`/customers/${id}`, payload),
+  openMedia: (id,name) => post("/projects/media?" + new URLSearchParams(id ? {project:id} : {name:name || "project"}),{}),
+  uploadProjectMedia: (session,file,category) => {
+    const data = new FormData();
+    data.append("file",file);
+    data.append("category",category);
+    return postForm(`/projects/media/${session}`,data);
+  },
+  brochures: session => request(`/projects/media/${session}/brochures`),
+  brochureJob: path => request(path),
+  pagePreview: (path,page,full,signal) => requestBlob(`${path}/${page}?full=${full}`,{signal}),
+  reviewBrochure: (path,pages,approve) => post(`${path}/review?approve=${approve}`,pages),
+  retryBrochure: path => post(path+"/retry",{}),
+  getProject: id => request(`/projects/${id}`),
+  importProject: project => post("/projects/imports", { project }),
+  importStatus: token => request(`/projects/imports/${token}`),
   getProjects: () => request("/projects"),
+  createProject: payload => post("/projects/manual", payload),
+  editProject: (id, changes) => patch(`/projects/${id}/details`, changes),
   updateProject: (id, payload) => patch(`/projects/${id}`, payload),
   getCareerPosts: () => request("/career-posts"),
   createCareerPost: (payload) => post("/career-posts", payload),

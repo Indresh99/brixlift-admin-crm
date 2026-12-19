@@ -3,14 +3,12 @@ import Button from "@mui/material/Button";
 import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
 
-function PageHeader({ title, eyebrow, description, actionLabel, actionIcon, onAction }) {
+function PageHeader({ title, eyebrow, description, actionLabel, actionIcon, onAction, secondaryAction }) {
   return (
     <Stack
       direction={{ xs: "column", md: "row" }}
-      justifyContent="space-between"
-      alignItems={{ xs: "flex-start", md: "center" }}
       spacing={2}
-      sx={{ mb: 3 }}
+      sx={{ mb: 3, justifyContent: "space-between", alignItems: { xs: "flex-start", md: "center" } }}
     >
       <Box>
         {eyebrow ? (
@@ -31,14 +29,17 @@ function PageHeader({ title, eyebrow, description, actionLabel, actionIcon, onAc
         ) : null}
       </Box>
       {actionLabel ? (
-        <Button
-          variant="contained"
-          startIcon={actionIcon}
-          onClick={onAction}
-          sx={{ borderRadius: 2, boxShadow: "none", textTransform: "none" }}
-        >
-          {actionLabel}
-        </Button>
+        <Stack direction="row" sx={{ gap: 1, flexWrap: "wrap", flexShrink: 0, maxWidth: "100%" }}>
+          {secondaryAction}
+          <Button
+            variant="contained"
+            startIcon={actionIcon}
+            onClick={onAction}
+            sx={{ borderRadius: 2, boxShadow: "none", textTransform: "none" }}
+          >
+            {actionLabel}
+          </Button>
+        </Stack>
       ) : null}
     </Stack>
   );

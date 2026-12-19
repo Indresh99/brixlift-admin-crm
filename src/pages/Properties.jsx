@@ -10,21 +10,26 @@ import DialogContent from "@mui/material/DialogContent";
 import DialogContentText from "@mui/material/DialogContentText";
 import DialogTitle from "@mui/material/DialogTitle";
 import Grid from "@mui/material/Grid";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import DataTable from "../components/DataTable";
 import PageHeader from "../components/PageHeader";
 import SectionCard from "../components/SectionCard";
+import Stack from "@mui/material/Stack";
+import UploadFileRoundedIcon from "@mui/icons-material/UploadFileRounded";
 import StatCard from "../components/StatCard";
 import useCrmResource from "../hooks/useCrmResource";
 import { crmApi } from "../services/crmApi";
 import { formatIndianMoney } from "../utils/money";
 import { monthChange } from "../utils/statChange";
+import { propertyFromExport } from "../utils/propertyExport";
+import { emitToast } from "../toast/toastEvents";
 
 function Properties() {
   const navigate = useNavigate();
   const [refreshKey, setRefreshKey] = useState(0);
   const [propertyToDelete, setPropertyToDelete] = useState(null);
+  const importInputRef = useRef(null);
   const propertyRows = useCrmResource(crmApi.getProperties, [], refreshKey);
   const availableCount = propertyRows.filter(
     (property) => property.status === "AVAILABLE",
@@ -63,6 +68,18 @@ function Properties() {
     await crmApi.deleteProperty(propertyToDelete.id);
     setPropertyToDelete(null);
     setRefreshKey((current) => current + 1);
+  };
+
+  const importExport = async (event) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+    try {
+      const payload = JSON.parse(await file.text());
+      navigate("/properties/new", { state: { importedProperty: propertyFromExport(payload) } });
+    } catch (error) {
+      emitToast(error.message || "Unable to import property export.");
+    }
   };
 
   const rowActions = [
@@ -120,6 +137,11 @@ function Properties() {
             title="Property list"
             subtitle="Limited listing data from the properties table"
             action={
+              <Stack direction={{ xs: "column", sm: "row" }} spacing={1}>
+              <input ref={importInputRef} hidden type="file" accept="application/json,.json" onChange={importExport} />
+              <Button variant="outlined" startIcon={<UploadFileRoundedIcon />} onClick={() => importInputRef.current?.click()}>
+                Import JSON
+              </Button>
               <Button
                 variant="contained"
                 startIcon={<AddRoundedIcon />}
@@ -128,6 +150,7 @@ function Properties() {
               >
                 Add property
               </Button>
+              </Stack>
             }
           >
             <DataTable columns={columns} rows={propertyRows} rowActions={rowActions} />

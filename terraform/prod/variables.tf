@@ -1,7 +1,7 @@
 variable "aws_region" {
   description = "AWS region for the S3 bucket."
   type        = string
-  default     = "ap-south-1"
+  default     = "ap-southeast-2"
 }
 
 variable "project_name" {
@@ -44,4 +44,14 @@ variable "domain_name" {
   description = "Primary custom domain for this site. Leave empty to skip Route 53 and ACM."
   type        = string
   default     = ""
+}
+
+variable "account_id" {
+  description = "Expected deployment account"
+  type        = string
+  default     = "314900493570"
+  validation {
+    condition     = can(regex("^[0-9]{12}$", var.account_id))
+    error_message = "Use a 12 digit AWS account ID."
+  }
 }
