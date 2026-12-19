@@ -115,10 +115,6 @@ function deleteRequest(path, body) {
 }
 
 export const crmApi = {
-  magicbricks: (path, params) =>
-    request(`/magicbricks/${path}?${new URLSearchParams(params)}`),
-  magicbricksPreview: (path, params, signal) =>
-    request(`/magicbricks/${path}?${new URLSearchParams(params)}`, { signal }, true),
   login: (payload) => post("/auth/login", payload),
   signup: (payload) => post("/auth/signup", payload),
   getMe: () => request("/me"),

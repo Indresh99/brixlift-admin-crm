@@ -1,8 +1,7 @@
 import EditRoundedIcon from "@mui/icons-material/EditRounded";
 import ProjectEditor from "../components/ProjectEditor";
 import { useState } from "react";
-import Button from "@mui/material/Button";
-import ProjectDialog from "../components/ProjectDialog";
+import ProjectImport from "../components/ProjectImport";
 import AddRoundedIcon from "@mui/icons-material/AddRounded";
 import AssignmentTurnedInRoundedIcon from "@mui/icons-material/AssignmentTurnedInRounded";
 import PendingActionsRoundedIcon from "@mui/icons-material/PendingActionsRounded";
@@ -32,14 +31,9 @@ const columns = [
 
 function Projects() {
   const [editing, setEditing] = useState(null);
-  const [dialog, setDialog] = useState(null);
   const [refresh, setRefresh] = useState(0);
   const projectRows = useCrmResource(crmApi.getProjects, [], refresh);
-  const boardColumns = columns.map(column => column.key !== "name" ? column : {
-    ...column, render: (name, row) => row.hasDetails || row.magicbricksId
-      ? <Button sx={{ textTransform: "none", textAlign: "left", p: 0 }} onClick={() => setDialog(row)}>{name}</Button>
-      : name,
-  });
+  const boardColumns = columns;
   const liveProjects = projectRows.filter((project) => project.status === "Active").length;
   const reviewProjects = projectRows.filter(
     (project) => project.status === "Review",
@@ -65,7 +59,7 @@ function Projects() {
         description="Review developments, manage assignments and track project status."
         actionLabel="Add project"
         onAction={() => setEditing("new")}
-        secondaryAction={<Button variant="outlined" onClick={() => setDialog({})}>Import from Magicbricks</Button>}
+        secondaryAction={<ProjectImport saved={() => setRefresh(value => value + 1)} />}
         actionIcon={<AddRoundedIcon />}
       />
 
@@ -73,9 +67,6 @@ function Projects() {
         setEditing(null);
         setRefresh(value=>value+1);
       }}/>}
-      {dialog && <ProjectDialog projectId={dialog.id} close={() => setDialog(null)}
-        edit={id => { setDialog(null); setEditing(id); }}
-        onSaved={() => setRefresh(value => value + 1)} />}
       <Grid container spacing={2.5}>
         <Grid size={{ xs: 12, md: 4 }}>
           <StatCard
