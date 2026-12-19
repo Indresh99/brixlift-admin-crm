@@ -18,6 +18,8 @@ import Leads from "./pages/Leads";
 import Mail from "./pages/Mail";
 import Notifications from "./pages/Notifications";
 import PropertyEditor from "./pages/PropertyEditor";
+import Projects from "./pages/Projects";
+import ApartmentRoundedIcon from "@mui/icons-material/ApartmentRounded";
 import Properties from "./pages/Properties";
 import Reports from "./pages/Reports";
 import Team from "./pages/Team";
@@ -43,6 +45,13 @@ export const appRoutes = [
     icon: <GroupsRoundedIcon fontSize="small" />,
     element: <Customer />,
     roles: ["OWNER", "MANAGER", "SALES"],
+  },
+  {
+    label: "Projects",
+    path: "/projects",
+    icon: <ApartmentRoundedIcon fontSize="small" />,
+    element: <Projects />,
+    roles: ["OWNER", "ADMIN", "MANAGER"],
   },
   {
     label: "Properties",

@@ -1,3 +1,5 @@
+import PropertyInsights from "../components/PropertyInsights";
+import { insightsPayload } from "../utils/propertyInsights";
 import AddRoundedIcon from "@mui/icons-material/AddRounded";
 import ArrowBackRoundedIcon from "@mui/icons-material/ArrowBackRounded";
 import CloseRoundedIcon from "@mui/icons-material/CloseRounded";
@@ -17,7 +19,8 @@ import Switch from "@mui/material/Switch";
 import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useLocation, useNavigate, useParams } from "react-router-dom";
+import Alert from "@mui/material/Alert";
 import PageHeader from "../components/PageHeader";
 import SectionCard from "../components/SectionCard";
 import { crmApi } from "../services/crmApi";
@@ -224,7 +227,11 @@ function PropertyEditor() {
   const galleryImageInputRef = useRef(null);
   const brochureInputRef = useRef(null);
   const promoVideoInputRef = useRef(null);
-  const [form, setForm] = useState(emptyProperty);
+  const { state } = useLocation();
+  const imported = isNew && state?.magicbricks;
+  const [form, setForm] = useState(() => imported
+    ? { ...toForm(imported), amenities: imported.amenities }
+    : emptyProperty);
   const [savingProperty, setSavingProperty] = useState(false);
   const [uploadingMainImage, setUploadingMainImage] = useState(false);
   const [uploadingGalleryImages, setUploadingGalleryImages] = useState(false);
@@ -328,6 +335,10 @@ function PropertyEditor() {
 
   const saveProperty = async (event) => {
     event.preventDefault();
+    if (imported && (!form.propertyType || !form.purpose)) {
+      emitToast("Select the property type and purpose before saving.");
+      return;
+    }
     setSavingProperty(true);
     try {
       const payload = toPayload(form);
@@ -510,6 +521,13 @@ function PropertyEditor() {
         spacing={2.5}
       >
         {savingProperty && <LinearProgress sx={{ borderRadius: 1 }} />}
+        {imported && (
+          <Alert severity="warning">
+            Review Magicbricks listing {imported.propertyCode} before saving. Check pricing,
+            property type, contact details and permission to copy media. Images and brochures are copied to Brixlift S3 before saving.
+            Saved listings can appear in the public API even with Draft status.
+          </Alert>
+        )}
         <SectionCard title="Listing identity" subtitle="Public listing basics">
           <Grid container spacing={2}>
             <Field
@@ -517,6 +535,7 @@ function PropertyEditor() {
               label="Property code"
               value={form.propertyCode}
               onChange={updateField}
+              disabled={Boolean(imported)}
               required={isNew}
             />
             <Field
@@ -766,6 +785,8 @@ function PropertyEditor() {
           </Grid>
         </SectionCard>
 
+        <PropertyInsights value={form.insights ?? {}}
+          onChange={insights => setForm(current => ({ ...current, insights }))} />
         <SectionCard title="Location" subtitle="Address and map coordinates">
           <Grid container spacing={2}>
             <Field
@@ -1057,7 +1078,7 @@ function PropertyEditor() {
 
         <SectionCard
           title="Images"
-          subtitle="Upload to S3 or paste existing image URLs"
+          subtitle="Upload to S3 or paste Brixlift or Magicbricks image URLs"
         >
           <Grid container spacing={2}>
             <Grid size={{ xs: 12 }}>
@@ -1416,12 +1437,14 @@ function Field({
   multiline = false,
   inputMode,
   placeholder,
+  disabled = false,
   required = false,
 }) {
   return (
     <Grid size={{ xs: 12, md }}>
       <TextField
         name={name}
+        disabled={disabled}
         label={label}
         value={value ?? ""}
         onChange={onChange}
@@ -1541,7 +1564,7 @@ function toForm(property) {
     brochureUrl: property.brochureUrl || "",
     promoVideoUrl: property.promoVideoUrl || "",
     amenities:
-      property.amenities && property.amenities.length > 0
+      Array.isArray(property.amenities)
         ? property.amenities.map(normalizeAmenity).filter(Boolean)
         : defaultAmenities,
     contactName: property.contactName || property.contact_name || "",
@@ -1568,6 +1591,7 @@ function toPayload(form) {
   const primaryConfiguration = configurations[0] || {};
 
   return {
+    insights: insightsPayload(form.insights),
     propertyCode: cleanString(form.propertyCode),
     title: cleanString(form.title),
     projectName: cleanString(form.projectName),

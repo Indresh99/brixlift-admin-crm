@@ -23,7 +23,7 @@ function StatCard({ title, value, change, icon, color = "primary.main" }) {
         p: 2.5,
       }}
     >
-      <Stack direction="row" justifyContent="space-between" spacing={2}>
+      <Stack direction="row" spacing={2} sx={{ justifyContent: "space-between" }}>
         <Box>
           <Typography variant="body2" sx={{ color: "text.secondary", fontWeight: 700 }}>
             {title}
@@ -48,7 +48,7 @@ function StatCard({ title, value, change, icon, color = "primary.main" }) {
         </Box>
       </Stack>
       {change ? (
-        <Stack direction="row" alignItems="center" spacing={0.5} sx={{ mt: 2 }}>
+        <Stack direction="row" spacing={0.5} sx={{ mt: 2, alignItems: "center" }}>
           <TrendIcon sx={{ color: trendColor, fontSize: 18 }} />
           <Typography variant="body2" sx={{ color: trendColor, fontWeight: 700 }}>
             {change}
