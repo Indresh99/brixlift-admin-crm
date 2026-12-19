@@ -45,3 +45,13 @@ variable "domain_name" {
   type        = string
   default     = ""
 }
+
+variable "account_id" {
+  description = "Expected deployment account"
+  type        = string
+  default     = "314900493570"
+  validation {
+    condition     = can(regex("^[0-9]{12}$", var.account_id))
+    error_message = "Use a 12 digit AWS account ID."
+  }
+}
