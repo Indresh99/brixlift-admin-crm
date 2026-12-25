@@ -1,3 +1,4 @@
+import BlogCardOrigin from "./BlogCardOrigin";
 import { useState, useEffect } from "react";
 import {
   Button,
@@ -110,6 +111,7 @@ export function SalesPanel({
         {lead.name} · {lead.temperature} {lead.leadScore}
       </DialogTitle>
       <DialogContent dividers>
+        <BlogCardOrigin origin={lead.blogCardOrigin} />
         <Typography variant="body2" color="text.secondary">
           Added {date(lead.createdAt)}
           {lead.convertedAt && " · Converted " + date(lead.convertedAt)}

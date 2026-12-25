@@ -1,3 +1,4 @@
+import BlogCardOrigin from "../components/BlogCardOrigin";
 import AddRoundedIcon from "@mui/icons-material/AddRounded";
 import DeleteRoundedIcon from "@mui/icons-material/DeleteRounded";
 import EditRoundedIcon from "@mui/icons-material/EditRounded";
@@ -302,6 +303,7 @@ function Leads() {
           <Typography variant="caption" color="text.secondary">
             {row.owner}
           </Typography>
+          <BlogCardOrigin origin={row.blogCardOrigin} compact />
         </Stack>
       ),
     },

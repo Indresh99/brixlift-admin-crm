@@ -1,0 +1,10 @@
+.crm-guide{font:18px/1.7 Georgia,serif;color:#283935;overflow-wrap:anywhere;overflow:auto}
+.crm-guide p{margin:0 0 1em}
+.crm-guide img{max-width:100%;border-radius:10px}
+.crm-guide .journal-label{font:700 11px/1.5 Arial,sans-serif;color:#a1412e;text-transform:uppercase;letter-spacing:.13em}
+.crm-guide table{border-collapse:collapse;width:100%}
+.crm-guide td,.crm-guide th{border:1px solid #ddd;padding:8px}
+.crm-guide .journal-link{grid-template-columns:72px minmax(0,1fr) 30px;gap:12px;padding:10px;font-size:19px;margin:12px 0}
+.crm-guide .journal-link img{height:76px}
+.crm-guide .journal-link img[src]{object-fit:cover}
+.crm-guide .journal-link .journal-label{font-size:10px}
