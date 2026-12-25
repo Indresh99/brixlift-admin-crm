@@ -1,3 +1,4 @@
+import BlogCardOrigin from "../components/BlogCardOrigin";
 import { Link } from "react-router-dom";
 import { Tabs, Tab, Paper, LinearProgress, Box } from "@mui/material";
 import { useState } from "react";
@@ -345,6 +346,7 @@ export default function Customer() {
                       {lead.createdAt?.slice(0, 10)}
                     </Typography>
                     <Typography>{lead.message}</Typography>
+                    <BlogCardOrigin origin={lead.blogCardOrigin} />
                     {lead.followUpAt && (
                       <Typography fontWeight={600}>
                         Next follow-up ·{" "}

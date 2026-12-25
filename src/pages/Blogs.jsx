@@ -29,6 +29,8 @@ import Typography from "@mui/material/Typography";
 import Quill from "quill";
 import "quill/dist/quill.snow.css";
 import { useEffect, useMemo, useRef, useState } from "react";
+import InternalLink from "../guide/InternalLink";
+import LinkPreview from "../guide/LinkPreview";
 import PageHeader from "../components/PageHeader";
 import SectionCard from "../components/SectionCard";
 import StatCard from "../components/StatCard";
@@ -934,10 +936,11 @@ function Blogs() {
                         Article body
                       </Typography>
                       <Typography variant="caption" sx={{ color: "text.secondary" }}>
-                        Quill editor with headings, lists, links, images, quotes, colors, alignment, and code blocks.
+                        Select words to link them or add a card after the current paragraph.
                       </Typography>
                     </Stack>
-                    <Stack direction="row" spacing={1}>
+                    <Stack direction="row" spacing={1} useFlexGap flexWrap="wrap">
+                      <InternalLink editor={quillInstanceRef} posts={posts} currentId={editingPost?.id} site={PUBLIC_SITE_URL} />
                       <input ref={inlineImageInputRef} hidden type="file" accept="image/*" onChange={uploadInlineImage} />
                       <TextField
                         label="Rows"
@@ -992,20 +995,7 @@ function Blogs() {
                         </Typography>
                         {form.content ? (
                           isHtmlContent(form.content) ? (
-                            <Box
-                              className="ql-editor"
-                              sx={{
-                                p: 0,
-                                "& img": { maxWidth: "100%", borderRadius: 1 },
-                                "& p": { lineHeight: 1.75 },
-                                "& table": { width: "100%", borderCollapse: "collapse", my: 1.5 },
-                                "& td, & th": { border: "1px solid", borderColor: "divider", p: 1 },
-                                "& .blog-qna-section": { mt: 3, pt: 2, borderTop: "1px solid", borderColor: "divider" },
-                                "& .blog-qna-item": { mb: 1.5 },
-                                "& .blog-qna-item h3": { fontSize: "1rem", fontWeight: 900, mb: 0.5 },
-                              }}
-                              dangerouslySetInnerHTML={{ __html: sanitizeRichHtml(form.content) }}
-                            />
+                            <LinkPreview html={form.content} posts={posts} site={PUBLIC_SITE_URL} />
                           ) : (
                             <Stack spacing={1.5}>{renderPreview(form.content)}</Stack>
                           )

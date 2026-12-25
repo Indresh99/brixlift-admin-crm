@@ -77,3 +77,17 @@ Use Leads → sales history → Site visit to request a slot. In Site visits, ex
 ## Buyer tools and optional activity
 
 Customer 360 displays website events the buyer chose to share and the sharing decision history. An empty list can mean no consent, expiry or erasure. Calculator values, saved reports and matching preferences stay on the device unless a buyer includes them in an enquiry. These signals do not change lead scores automatically.
+
+## Internal links in blog posts
+
+In Blogs → New blog post or Edit article, select part of a sentence and click **Internal link** to link the selected words. For a standalone card, put the cursor in a paragraph and choose **Card after paragraph**. An empty paragraph is used directly. Search a category, pick a result, check its URL and reader preview, and edit the label before inserting. The live preview updates immediately. Normal save and publish controls still apply.
+
+[InternalLink](../../src/guide/InternalLink.jsx) uses the public project search and available property listings through [crmApi](../../src/services/crmApi.js). Blog choices come from published CRM posts excluding the current article. The editor stores normal links using VITE_PUBLIC_SITE_URL. Keep that origin aligned with the public site.
+
+When the public neighbourhood directory, calculator list or link styling changes, run `node scripts/sync-guide-preview.mjs` from the CRM repository with frontend-s3 beside it. Check in the updated directory.json, reader.js and reader.css under src/guide. Other builds use those files directly. Run `node --test test/*.test.js`, `npm run lint` and `npm run build`.
+
+Choose **Card after paragraph** for a property or project to see its public photo, configurations, location and price range in the picker and live preview. Preview enquiries are disabled. The editor keeps only the link in the article and reuses detail responses for up to one minute as you type. The public reader refreshes the details from the API. The sync command also copies linked-listings.js and the public property slug directory. Refresh these when the public card or property routes change.
+
+## Finding enquiries from blog cards
+
+In Leads, the Source / owner column shows a Blog enquiry block for attributed enquiries. Open sales history or the linked customer’s enquiry to see the same article title and property or project name, type and ID. Both links open the public site. The names reflect the time of submission. Older enquiries and general blog enquiries have no card attribution. Deploy the V6 API first.

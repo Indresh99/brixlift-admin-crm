@@ -1,0 +1,148 @@
+{
+  "propertyRoutes": {
+    "1": {
+      "slug": "maximus-punawale",
+      "name": "Maximus"
+    },
+    "2": {
+      "slug": "edge-punawale",
+      "name": "Edge"
+    },
+    "3": {
+      "slug": "que-154-punawale",
+      "name": "QUE 154"
+    },
+    "4": {
+      "slug": "108-astera-punawale",
+      "name": "108 Astera"
+    },
+    "5": {
+      "slug": "legacy-highpoint-punawale",
+      "name": "Legacy Highpoint"
+    },
+    "6": {
+      "slug": "legacy-milestone-punawale",
+      "name": "Legacy Milestone"
+    },
+    "7": {
+      "slug": "legacy-eakm-punawale",
+      "name": "Legacy eakm"
+    },
+    "8": {
+      "slug": "gera-s-joy-on-the-treetops-hinjewadi-phase-3",
+      "name": "Gera’s Joy on the Treetops"
+    },
+    "9": {
+      "slug": "godrej-evergreen-square-hinjewadi-phase-3",
+      "name": "Godrej Evergreen Square"
+    },
+    "10": {
+      "slug": "park-titan-hinjewadi-phase-1",
+      "name": "Park Titan"
+    }
+  },
+  "locations": [
+    {
+      "name": "Baner",
+      "slug": "baner",
+      "region": "West",
+      "image": "garden-residences"
+    },
+    {
+      "name": "Wakad",
+      "slug": "wakad",
+      "region": "West",
+      "image": "sunlit-balcony"
+    },
+    {
+      "name": "Hinjewadi",
+      "slug": "hinjewadi",
+      "region": "West",
+      "image": "contemporary-villa"
+    },
+    {
+      "name": "Kharadi",
+      "slug": "kharadi",
+      "region": "East",
+      "image": "family-living"
+    },
+    {
+      "name": "Balewadi",
+      "slug": "balewadi",
+      "region": "West",
+      "image": "rooftop-garden"
+    },
+    {
+      "name": "Viman Nagar",
+      "slug": "viman-nagar",
+      "region": "East",
+      "image": "garden-residences"
+    },
+    {
+      "name": "Tathawade",
+      "slug": "tathawade",
+      "region": "West",
+      "image": "sunlit-balcony"
+    },
+    {
+      "name": "Punawale",
+      "slug": "punawale",
+      "region": "West",
+      "image": "contemporary-villa"
+    },
+    {
+      "name": "Mahalunge",
+      "slug": "mahalunge",
+      "region": "West",
+      "image": "family-living"
+    },
+    {
+      "name": "Ravet",
+      "slug": "ravet",
+      "region": "West",
+      "image": "rooftop-garden"
+    },
+    {
+      "name": "Hadapsar",
+      "slug": "hadapsar",
+      "region": "East",
+      "image": "garden-residences"
+    },
+    {
+      "name": "Aundh",
+      "slug": "aundh",
+      "region": "West",
+      "image": "sunlit-balcony"
+    },
+    {
+      "name": "Bavdhan",
+      "slug": "bavdhan",
+      "region": "West",
+      "image": "contemporary-villa"
+    },
+    {
+      "name": "Wagholi",
+      "slug": "wagholi",
+      "region": "East",
+      "image": "family-living"
+    }
+  ],
+  "calculators": [
+    {
+      "key": "EMI",
+      "title": "Monthly EMI"
+    },
+    {
+      "key": "AFFORDABILITY",
+      "title": "Affordable price"
+    },
+    {
+      "key": "CARPET",
+      "title": "Estimated carpet area"
+    },
+    {
+      "key": "COST",
+      "title": "Total property cost"
+    }
+  ]
+}
