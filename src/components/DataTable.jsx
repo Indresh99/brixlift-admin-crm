@@ -1,10 +1,9 @@
-import Box from "@mui/material/Box";
-import Button from "@mui/material/Button";
+import TablePagination from "@mui/material/TablePagination";
 import Chip from "@mui/material/Chip";
 import IconButton from "@mui/material/IconButton";
 import MenuItem from "@mui/material/MenuItem";
 import Select from "@mui/material/Select";
-import Stack from "@mui/material/Stack";
+
 import Table from "@mui/material/Table";
 import TableBody from "@mui/material/TableBody";
 import TableCell from "@mui/material/TableCell";
@@ -13,11 +12,19 @@ import TableHead from "@mui/material/TableHead";
 import TableRow from "@mui/material/TableRow";
 import TextField from "@mui/material/TextField";
 import Tooltip from "@mui/material/Tooltip";
-import Typography from "@mui/material/Typography";
+
 import SaveRoundedIcon from "@mui/icons-material/SaveRounded";
 import { useState } from "react";
 
 const statusColors = {
+  Pending: "warning",
+  Confirmed: "info",
+  Completed: "success",
+  Qualified: "success",
+  "Site visit scheduled": "secondary",
+  Contacted: "info",
+  "On hold": "warning",
+  Lost: "error",
   Active: "success",
   Closed: "success",
   Hot: "error",
@@ -36,16 +43,14 @@ function DataTable({
   onRowUpdate,
   rowActions = [],
   pagination,
+  responsive = false,
+  emptyMessage = "No records to display",
 }) {
   const [drafts, setDrafts] = useState({});
   const [savedRows, setSavedRows] = useState({});
   const page = Number(pagination?.page || 0);
   const rowsPerPage = Number(pagination?.rowsPerPage || 10);
   const count = Number(pagination?.count || 0);
-  const totalPages = Math.max(1, Math.ceil(count / rowsPerPage));
-  const fromRow = count === 0 ? 0 : page * rowsPerPage + 1;
-  const toRow = Math.min(count, (page + 1) * rowsPerPage);
-
   const updateDraft = (row, key, value) => {
     setDrafts((current) => ({
       ...current,
@@ -81,90 +86,59 @@ function DataTable({
     });
   };
 
-  const renderPagination = () => {
-    if (!pagination) return null;
-
-    const goToPage = (nextPage) => {
-      pagination.onPageChange?.(
-        null,
-        Math.min(Math.max(nextPage, 0), totalPages - 1),
-      );
-    };
-
-    return (
-      <Stack
-        direction={{ xs: "column", sm: "row" }}
-        spacing={1.5}
-        alignItems={{ xs: "stretch", sm: "center" }}
-        justifyContent="space-between"
-        sx={{
-          border: "1px solid",
-          borderColor: "divider",
-          borderRadius: 2,
-          bgcolor: "background.paper",
-          px: 1.5,
-          py: 1,
-          my: 1.5,
-        }}
-      >
-        <Typography variant="body2" sx={{ color: "text.secondary" }}>
-          Showing {fromRow}-{toRow} of {count} leads
-        </Typography>
-        <Stack
-          direction="row"
-          spacing={1}
-          alignItems="center"
-          justifyContent={{ xs: "space-between", sm: "flex-end" }}
-          sx={{ flexWrap: "wrap", rowGap: 1 }}
-        >
-          <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-            <Typography variant="body2" sx={{ color: "text.secondary" }}>
-              Rows
-            </Typography>
-            <Select
-              size="small"
-              value={rowsPerPage}
-              onChange={pagination.onRowsPerPageChange}
-              sx={{ minWidth: 78 }}
-            >
-              {[10, 25, 50, 100].map((option) => (
-                <MenuItem key={option} value={option}>
-                  {option}
-                </MenuItem>
-              ))}
-            </Select>
-          </Box>
-          <Typography variant="body2" sx={{ color: "text.secondary" }}>
-            Page {Math.min(page + 1, totalPages)} of {totalPages}
-          </Typography>
-          <Box sx={{ display: "flex", gap: 0.75 }}>
-            <Button
-              size="small"
-              variant="outlined"
-              onClick={() => goToPage(page - 1)}
-              disabled={page <= 0}
-            >
-              Prev
-            </Button>
-            <Button
-              size="small"
-              variant="outlined"
-              onClick={() => goToPage(page + 1)}
-              disabled={page >= totalPages - 1 || count === 0}
-            >
-              Next
-            </Button>
-          </Box>
-        </Stack>
-      </Stack>
-    );
-  };
-
   return (
     <>
-      {/* {renderPagination()} */}
       <TableContainer sx={{ overflowX: "auto" }}>
-        <Table size="small">
+        <Table
+          size="small"
+          sx={
+            responsive
+              ? {
+                  "& th": { fontWeight: 600, color: "text.secondary" },
+                  "& th:first-of-type": { borderTopLeftRadius: 8 },
+                  "& th:last-child": { borderTopRightRadius: 8 },
+                  "& td": { overflowWrap: "anywhere" },
+                  "& tr:hover td": { bgcolor: "#f6fafb" },
+                  "@media (max-width: 899px)": {
+                    display: "block",
+                    "& thead": { display: "none" },
+                    "& tbody": { display: "grid", gap: 1.5 },
+                    "& tr": {
+                      display: "block",
+                      border: "1px solid",
+                      borderColor: "divider",
+                      borderRadius: 3,
+                      p: 1.5,
+                    },
+                    "& tr td": {
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "space-between",
+                      gap: 1,
+                      p: "5px 0",
+                      border: 0,
+                      minWidth: 0,
+                      position: "static",
+                      boxShadow: "none",
+                    },
+                    "& td[data-label]::before": {
+                      content: "attr(data-label)",
+                      fontSize: 12,
+                      color: "text.secondary",
+                      flexShrink: 0,
+                    },
+                    "& td:last-child[data-label=Actions]": {
+                      borderTop: "1px solid",
+                      borderColor: "divider",
+                      mt: 1,
+                      pb: 0,
+                    },
+                    "& .MuiIconButton-root": { p: 1.25 },
+                  },
+                }
+              : undefined
+          }
+        >
           <TableHead>
             <TableRow>
               {columns.map((column) => (
@@ -177,20 +151,35 @@ function DataTable({
               ))}
               {(onRowUpdate || rowActions.length > 0) && (
                 <TableCell
-                  aria-label="Actions"
+                  align="right"
                   sx={{
-                    position: "sticky",
+                    position: { xs: "static", sm: "sticky" },
                     right: 0,
                     zIndex: 2,
-                    bgcolor: "background.paper",
-                    minWidth: 132,
+                    bgcolor: "#f4f7fa",
+                    minWidth: 60,
                     boxShadow: "-8px 0 12px -12px rgba(15, 23, 42, 0.45)",
                   }}
-                />
+                >
+                  Actions
+                </TableCell>
               )}
             </TableRow>
           </TableHead>
           <TableBody>
+            {rows.length === 0 && (
+              <TableRow>
+                <TableCell
+                  colSpan={
+                    columns.length + (onRowUpdate || rowActions.length ? 1 : 0)
+                  }
+                  align="center"
+                  sx={{ py: 4, color: "text.secondary" }}
+                >
+                  {emptyMessage}
+                </TableCell>
+              </TableRow>
+            )}
             {rows.map((originalRow) => {
               const row = { ...originalRow, ...savedRows[originalRow.id] };
 
@@ -222,11 +211,20 @@ function DataTable({
                     return (
                       <TableCell
                         key={column.key}
+                        data-label={
+                          responsive && column !== columns[0]
+                            ? column.label
+                            : undefined
+                        }
                         sx={{
                           minWidth: column.minWidth,
                           maxWidth: column.maxWidth,
                           verticalAlign: column.multiline ? "top" : "middle",
-                          whiteSpace: column.multiline ? "normal" : undefined,
+                          whiteSpace: column.multiline
+                            ? "normal"
+                            : column.key === "price" || column.key === "value"
+                              ? "nowrap"
+                              : undefined,
                           wordBreak: column.multiline
                             ? "break-word"
                             : undefined,
@@ -302,11 +300,25 @@ function DataTable({
                           />
                         ) : column.key === "status" ? (
                           <Chip
-                            label={value}
+                            label={value || "Unknown"}
                             color={statusColors[value] || "default"}
                             size="small"
                             variant="outlined"
-                            sx={{ fontWeight: 700 }}
+                            sx={{
+                              fontWeight: 600,
+                              ...(responsive && {
+                                border: 0,
+                                bgcolor: "#f2f5f7",
+                                "&::before": {
+                                  content: '""',
+                                  width: 6,
+                                  height: 6,
+                                  bgcolor: "currentColor",
+                                  borderRadius: "50%",
+                                  ml: 1,
+                                },
+                              }),
+                            }}
                           />
                         ) : (
                           value
@@ -317,12 +329,13 @@ function DataTable({
                   {(onRowUpdate || rowActions.length > 0) && (
                     <TableCell
                       align="right"
+                      data-label={responsive ? "Actions" : undefined}
                       sx={{
-                        position: "sticky",
+                        position: { xs: "static", sm: "sticky" },
                         right: 0,
                         zIndex: 1,
                         bgcolor: "background.paper",
-                        minWidth: 132,
+                        minWidth: 60,
                         whiteSpace: "nowrap",
                         boxShadow: "-8px 0 12px -12px rgba(15, 23, 42, 0.45)",
                       }}
@@ -333,7 +346,10 @@ function DataTable({
                             <IconButton
                               size="small"
                               onClick={() => action.onClick(row)}
-                              disabled={action.disabled?.(row, Boolean(drafts[row.id]))}
+                              disabled={action.disabled?.(
+                                row,
+                                Boolean(drafts[row.id]),
+                              )}
                               aria-label={action.label}
                             >
                               {action.icon}
@@ -363,7 +379,29 @@ function DataTable({
           </TableBody>
         </Table>
       </TableContainer>
-      {renderPagination()}
+      {pagination && (
+        <TablePagination
+          component="div"
+          {...pagination}
+          count={count}
+          page={page}
+          rowsPerPage={rowsPerPage}
+          rowsPerPageOptions={[10, 25, 50, 100]}
+          labelRowsPerPage="Rows"
+          sx={{
+            borderTop: "1px solid",
+            borderColor: "divider",
+            mt: 1,
+            "& .MuiToolbar-root": {
+              px: 0,
+              flexWrap: "wrap",
+              justifyContent: "flex-end",
+            },
+            "& .MuiTablePagination-actions": { ml: 1 },
+            "& .MuiTablePagination-selectRoot": { mr: 1 },
+          }}
+        />
+      )}
     </>
   );
 }

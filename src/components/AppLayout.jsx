@@ -5,9 +5,9 @@ import AppBarBrix from "./AppBar";
 
 function AppLayout() {
   return (
-    <Box sx={{ bgcolor: "#f6f8fb", minHeight: "100vh" }}>
+    <Box sx={{ ml: { lg: "220px" }, minHeight: "100vh" }}>
       <AppBarBrix />
-      <Container maxWidth="xl" sx={{ py: { xs: 3, md: 4 } }}>
+      <Container component="main" maxWidth="xl" sx={{ py: { xs: 3, md: 4 } }}>
         <Outlet />
       </Container>
     </Box>

@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { emitToast } from "../toast/toastEvents";
 
-function useCrmResource(loader, fallback, refreshKey = 0) {
+export function useCrmResourceState(loader, fallback, refreshKey = 0) {
   const fallbackRef = useRef(fallback);
-  const [data, setData] = useState(fallback);
+  const [state, setState] = useState({ data: fallback, status: "loading" });
 
   useEffect(() => {
     let active = true;
@@ -11,12 +11,12 @@ function useCrmResource(loader, fallback, refreshKey = 0) {
     loader()
       .then((payload) => {
         if (active) {
-          setData(payload);
+          setState({ data: payload, status: "ready" });
         }
       })
       .catch((error) => {
         if (active) {
-          setData(fallbackRef.current);
+          setState({ data: fallbackRef.current, status: "error" });
           if (!error.toastShown) {
             emitToast(error.message || "Unable to load data.");
           }
@@ -28,7 +28,11 @@ function useCrmResource(loader, fallback, refreshKey = 0) {
     };
   }, [loader, refreshKey]);
 
-  return data;
+  return state;
+}
+
+function useCrmResource(loader, fallback, refreshKey) {
+  return useCrmResourceState(loader, fallback, refreshKey).data;
 }
 
 export default useCrmResource;
