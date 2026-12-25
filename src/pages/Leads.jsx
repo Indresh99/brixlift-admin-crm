@@ -1,12 +1,9 @@
 import AddRoundedIcon from "@mui/icons-material/AddRounded";
-import ClearRoundedIcon from "@mui/icons-material/ClearRounded";
 import DeleteRoundedIcon from "@mui/icons-material/DeleteRounded";
 import EditRoundedIcon from "@mui/icons-material/EditRounded";
 import FileDownloadRoundedIcon from "@mui/icons-material/FileDownloadRounded";
-import FilterListRoundedIcon from "@mui/icons-material/FilterListRounded";
 import HowToRegRoundedIcon from "@mui/icons-material/HowToRegRounded";
 import LocalPhoneRoundedIcon from "@mui/icons-material/LocalPhoneRounded";
-import SearchRoundedIcon from "@mui/icons-material/SearchRounded";
 import UploadFileRoundedIcon from "@mui/icons-material/UploadFileRounded";
 import WhatsAppIcon from "@mui/icons-material/WhatsApp";
 import Alert from "@mui/material/Alert";
@@ -19,7 +16,6 @@ import DialogContentText from "@mui/material/DialogContentText";
 import DialogTitle from "@mui/material/DialogTitle";
 import Grid from "@mui/material/Grid";
 import IconButton from "@mui/material/IconButton";
-import InputAdornment from "@mui/material/InputAdornment";
 import LinearProgress from "@mui/material/LinearProgress";
 import MenuItem from "@mui/material/MenuItem";
 import Stack from "@mui/material/Stack";
@@ -31,15 +27,26 @@ import { useAuth } from "../auth/useAuth";
 import DataTable from "../components/DataTable";
 import PageHeader from "../components/PageHeader";
 import SectionCard from "../components/SectionCard";
-import StatCard from "../components/StatCard";
 import useCrmResource from "../hooks/useCrmResource";
 import { crmApi } from "../services/crmApi";
 import { formatDateTime } from "../utils/formatDateTime";
-import { formatIndianMoney, parseIndianMoney } from "../utils/money";
-import { moneyToNumber, monthChange } from "../utils/statChange";
+import { formatIndianMoney } from "../utils/money";
+import { moneyToNumber } from "../utils/statChange";
 
-const OTHER_LOCATION_VALUE = "__other_location__";
-const LEAD_STATUSES = ["New", "Warm", "Hot", "Qualified", "Visited", "Booked"];
+import LeadForm from "../components/LeadForm";
+import LeadFilters from "../components/LeadFilters";
+import { RecordName } from "../components/RecordControls";
+import { SalesPanel, SalesRules } from "../components/Sales";
+const LEAD_STATUSES = [
+  "New",
+  "Contact pending",
+  "Contacted",
+  "Qualified",
+  "Site visit scheduled",
+  "Visited",
+  "Negotiation",
+  "On hold",
+];
 
 function phoneDigits(value) {
   return String(value || "").replace(/\D/g, "");
@@ -61,15 +68,18 @@ function whatsappMessage(lead, salespersonName) {
 function Leads() {
   const { user } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
+  const requestingVisit = searchParams.get("requestVisit") === "1";
   const focusedLeadId = searchParams.get("leadId") || "";
   const [refreshKey, setRefreshKey] = useState(0);
   const [leadToConvert, setLeadToConvert] = useState(null);
   const [leadToDelete, setLeadToDelete] = useState(null);
   const [leadToUpdate, setLeadToUpdate] = useState(null);
+  const [downloading, setDownloading] = useState(false);
   const [downloadDialogOpen, setDownloadDialogOpen] = useState(false);
   const [deleteRemark, setDeleteRemark] = useState("");
-  const [newLocationOpen, setNewLocationOpen] = useState(false);
-  const [updateLocationOpen, setUpdateLocationOpen] = useState(false);
+  const [creating, setCreating] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [filters, setFilters] = useState({});
   const [leadPage, setLeadPage] = useState({
     content: [],
     page: 0,
@@ -98,40 +108,19 @@ function Leads() {
     owner: "",
     active: "",
   });
-  const [form, setForm] = useState({
-    name: "",
-    email: "",
-    contact: "",
-    location: "",
-    enqueryType: "",
-    source: "Website",
-    value: "",
-    remarks: "",
-    assignedUserId: "",
-  });
-  const [updateForm, setUpdateForm] = useState({
-    name: "",
-    email: "",
-    contact: "",
-    projectName: "",
-    location: "",
-    enqueryType: "",
-    source: "Website",
-    value: "",
-    status: "New",
-    remarks: "",
-    message: "",
-    notes: "",
-    assignedUserId: "",
-  });
   const effectiveLeadPageRequest = useMemo(
     () =>
       focusedLeadId
-        ? { ...leadPageRequest, page: 0, leadId: focusedLeadId, q: "" }
-        : leadPageRequest,
-    [focusedLeadId, leadPageRequest],
+        ? { size: leadPageRequest.size, page: 0, leadId: focusedLeadId }
+        : { ...leadPageRequest, ...filters },
+    [focusedLeadId, leadPageRequest, filters],
   );
-
+  function applyFilters(next, query = leadSearch) {
+    if (focusedLeadId) setSearchParams({});
+    setFilters(next);
+    setLeadsLoading(true);
+    setLeadPageRequest((current) => ({ ...current, page: 0, q: query.trim() }));
+  }
   useEffect(() => {
     let active = true;
 
@@ -139,6 +128,15 @@ function Leads() {
       .getLeads(effectiveLeadPageRequest)
       .then((payload) => {
         if (!active) return;
+        setFailed(false);
+        if (
+          !focusedLeadId &&
+          effectiveLeadPageRequest.page > 0 &&
+          payload.content?.length === 0
+        ) {
+          setLeadPageRequest((current) => ({ ...current, page: 0 }));
+          return;
+        }
         setLeadPage({
           content: payload.content || [],
           page: payload.page || 0,
@@ -149,7 +147,7 @@ function Leads() {
       })
       .catch(() => {
         if (active) {
-          setLeadPage((current) => current);
+          setFailed(true);
         }
       })
       .finally(() => {
@@ -161,7 +159,7 @@ function Leads() {
     return () => {
       active = false;
     };
-  }, [effectiveLeadPageRequest, refreshKey]);
+  }, [effectiveLeadPageRequest, refreshKey, focusedLeadId]);
 
   useEffect(() => {
     const timeout = setTimeout(() => {
@@ -180,13 +178,17 @@ function Leads() {
 
   const leadRows = leadPage.content;
   const users = useCrmResource(crmApi.getAssignableUsers, []);
-  const filterOptions = useCrmResource(crmApi.getLeadFilters, {
-    statuses: [],
-    sources: [],
-    locations: [],
-    projects: [],
-    owners: [],
-  }, refreshKey);
+  const filterOptions = useCrmResource(
+    crmApi.getLeadFilters,
+    {
+      statuses: [],
+      sources: [],
+      locations: [],
+      projects: [],
+      owners: [],
+    },
+    refreshKey,
+  );
   const leadFilterOptions = {
     statuses: filterOptions.statuses || [],
     sources: filterOptions.sources || [],
@@ -194,22 +196,31 @@ function Leads() {
     projects: filterOptions.projects || [],
     owners: filterOptions.owners || [],
   };
-  const locationOptions = leadFilterOptions.locations.map((location) => ({
-    value: location,
-    label: location,
-  }));
-  const hotLeads = leadRows.filter((lead) => lead.status === "Hot").length;
+  const hotLeads = leadRows.filter((lead) => lead.temperature === "Hot").length;
   const averageDealSize = leadRows.length
     ? leadRows.reduce((total, lead) => total + moneyToNumber(lead.value), 0) /
       leadRows.length
     : 0;
   const canAssign = user?.role === "OWNER" || user?.role === "MANAGER";
-  const salesOptions = users.map((member) => ({
-    value: member.id,
-    label: member.name,
-  }));
+  const [selected, setSelected] = useState(null);
   const columns = [
-    { key: "name", label: "Lead" },
+    {
+      key: "name",
+      label: "Lead",
+      minWidth: 150,
+      render: (name, row) => (
+        <Stack>
+          <RecordName
+            name={name}
+            label="Open sales history"
+            onClick={() => setSelected(row)}
+          />
+          <Typography variant="caption" color="text.secondary">
+            {[row.projectName, row.location].filter(Boolean).join(" · ")}
+          </Typography>
+        </Stack>
+      ),
+    },
     {
       key: "contact",
       label: "Phone",
@@ -219,7 +230,11 @@ function Leads() {
         const waNumber = whatsappNumber(value);
         if (!digits) return "-";
         return (
-          <Stack direction="row" spacing={0.5} alignItems="center">
+          <Stack
+            direction="row"
+            spacing={0.5}
+            sx={{ alignItems: "center", flexWrap: "wrap" }}
+          >
             <Typography variant="body2" sx={{ minWidth: 92 }}>
               {value}
             </Typography>
@@ -246,116 +261,51 @@ function Leads() {
         );
       },
     },
-    { key: "location", label: "Location" },
-    { key: "source", label: "Source" },
+    { key: "status", label: "Stage" },
     {
-      key: "status",
-      label: "Status",
+      key: "leadScore",
+      label: "Sales history",
+      render: (score, row) => (
+        <Button size="small" color="secondary" onClick={() => setSelected(row)}>
+          {[row.temperature, score].filter((v) => v != null).join(" · ") ||
+            "View history"}
+        </Button>
+      ),
     },
     {
-      key: "createdAt",
-      label: "Lead came",
-      render: (value) => formatDateTime(value),
+      key: "followUpAt",
+      label: "Next follow-up",
+      minWidth: 135,
+      render: (value) => {
+        if (!value) return "—";
+        const overdue = Date.parse(value) < Date.now();
+        return (
+          <Stack>
+            <Typography variant="body2" color={overdue ? "error" : "inherit"}>
+              {formatDateTime(value)}
+            </Typography>
+            {overdue && (
+              <Typography variant="caption" color="error">
+                Overdue
+              </Typography>
+            )}
+          </Stack>
+        );
+      },
     },
     {
-      key: "convertedAt",
-      label: "Converted on",
-      render: (value) => formatDateTime(value, "Not converted"),
+      key: "source",
+      label: "Source / owner",
+      render: (value, row) => (
+        <Stack>
+          {value || "—"}
+          <Typography variant="caption" color="text.secondary">
+            {row.owner}
+          </Typography>
+        </Stack>
+      ),
     },
   ];
-  const updateField = (event) => {
-    setForm((current) => ({
-      ...current,
-      [event.target.name]: event.target.value,
-    }));
-  };
-  const updateLocationSelection = (event) => {
-    if (event.target.value === OTHER_LOCATION_VALUE) {
-      setNewLocationOpen(true);
-      setForm((current) => ({ ...current, location: "" }));
-      return;
-    }
-    setNewLocationOpen(false);
-    setForm((current) => ({ ...current, location: event.target.value }));
-  };
-  const updateUpdateFormField = (event) => {
-    setUpdateForm((current) => ({
-      ...current,
-      [event.target.name]: event.target.value,
-    }));
-  };
-  const updateDialogLocationSelection = (event) => {
-    if (event.target.value === OTHER_LOCATION_VALUE) {
-      setUpdateLocationOpen(true);
-      setUpdateForm((current) => ({ ...current, location: "" }));
-      return;
-    }
-    setUpdateLocationOpen(false);
-    setUpdateForm((current) => ({ ...current, location: event.target.value }));
-  };
-  const openUpdateDialog = (lead) => {
-    const knownLocation = locationOptions.some(
-      (option) => option.value === lead.location,
-    );
-    setLeadToUpdate(lead);
-    setUpdateLocationOpen(Boolean(lead.location) && !knownLocation);
-    setUpdateForm({
-      name: lead.name || "",
-      email: lead.email || "",
-      contact: lead.contact || "",
-      projectName: lead.projectName || "",
-      location: lead.location || "",
-      enqueryType: lead.enqueryType || "",
-      source: lead.source || "Website",
-      value: lead.value || "",
-      status: lead.status || "New",
-      remarks: lead.remarks || "",
-      message: lead.message || "",
-      notes: lead.notes || "",
-      assignedUserId: lead.assignedUserId || "",
-    });
-  };
-  const closeUpdateDialog = () => {
-    setLeadToUpdate(null);
-    setUpdateLocationOpen(false);
-  };
-  const saveLeadUpdate = async () => {
-    if (!leadToUpdate) return;
-    await crmApi.updateLead(leadToUpdate.id, {
-      ...updateForm,
-      assignedUserId: updateForm.assignedUserId
-        ? Number(updateForm.assignedUserId)
-        : null,
-      value: parseIndianMoney(updateForm.value),
-    });
-    closeUpdateDialog();
-    setLeadsLoading(true);
-    setRefreshKey((current) => current + 1);
-  };
-  const createLead = async (event) => {
-    event.preventDefault();
-    await crmApi.createLead({
-      ...form,
-      value: parseIndianMoney(form.value),
-      assignedUserId: form.assignedUserId ? Number(form.assignedUserId) : null,
-      status: "New",
-    });
-    setForm({
-      name: "",
-      email: "",
-      contact: "",
-      location: "",
-      enqueryType: "",
-      source: "Website",
-      value: "",
-      remarks: "",
-      assignedUserId: "",
-    });
-    setNewLocationOpen(false);
-    setLeadsLoading(true);
-    setLeadPageRequest((current) => ({ ...current, page: 0 }));
-    setRefreshKey((current) => current + 1);
-  };
   const updateExcelFilter = (event) => {
     setExcelFilters((current) => ({
       ...current,
@@ -366,7 +316,11 @@ function Leads() {
     const file = event.target.files?.[0];
     event.target.value = "";
     if (!file) return;
-    setUploadState({ active: true, progress: 0, message: "Uploading Excel..." });
+    setUploadState({
+      active: true,
+      progress: 0,
+      message: "Uploading Excel...",
+    });
     try {
       const result = await crmApi.uploadLeadsExcel(file, (progress) => {
         setUploadState({
@@ -391,16 +345,23 @@ function Leads() {
     }
   };
   const downloadExcel = async () => {
-    const blob = await crmApi.downloadLeadsExcel(excelFilters);
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = "enquiries.xlsx";
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    URL.revokeObjectURL(url);
-    setDownloadDialogOpen(false);
+    setDownloading(true);
+    try {
+      const blob = await crmApi.downloadLeadsExcel(excelFilters);
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "enquiries.xlsx";
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+      setDownloadDialogOpen(false);
+    } catch {
+      /* Errors are reported by the API client. */
+    } finally {
+      setDownloading(false);
+    }
   };
   const convertLead = async () => {
     if (!leadToConvert) return;
@@ -421,13 +382,15 @@ function Leads() {
     {
       label: "Update lead",
       icon: <EditRoundedIcon fontSize="small" />,
-      onClick: openUpdateDialog,
+      onClick: setLeadToUpdate,
+      disabled: (row) => ["Booked", "Lost"].includes(row.status),
     },
     ...(canAssign
       ? [
           {
             label: "Delete lead",
             icon: <DeleteRoundedIcon fontSize="small" />,
+            disabled: (row) => ["Booked", "Lost"].includes(row.status),
             onClick: (row) => {
               setLeadToDelete(row);
               setDeleteRemark("");
@@ -446,308 +409,203 @@ function Leads() {
   return (
     <>
       <PageHeader
-        eyebrow="Pipeline"
+        eyebrow="Sales"
         title="Leads"
-        description="Capture, qualify, and prioritize every incoming opportunity before it gets cold."
-        // actionLabel="New lead"
+        description="Open a lead to record activity or request a site visit."
+        actionLabel={canAssign ? "Add lead" : undefined}
         actionIcon={<AddRoundedIcon />}
-      />
-
-      <Grid container spacing={2.5}>
-        <Grid size={{ xs: 12, md: 4 }}>
-          <StatCard
-            title="Total active leads"
-            value={String(leadPage.totalElements)}
-            change={monthChange(leadRows)}
-            icon={<AddRoundedIcon />}
-          />
-        </Grid>
-        <Grid size={{ xs: 12, md: 4 }}>
-          <StatCard
-            title="Hot leads"
-            value={String(hotLeads)}
-            change={monthChange(leadRows, (lead) => lead.status === "Hot")}
-            icon={<FilterListRoundedIcon />}
-            color="error.main"
-          />
-        </Grid>
-        <Grid size={{ xs: 12, md: 4 }}>
-          <StatCard
-            title="Avg. deal size"
-            value={formatIndianMoney(averageDealSize)}
-            change={monthChange(
-              leadRows,
-              () => true,
-              (lead) => moneyToNumber(lead.value),
+        onAction={() => setCreating(true)}
+        secondaryAction={
+          <>
+            {canAssign && (
+              <Button
+                component="label"
+                color="inherit"
+                disabled={uploadState.active}
+                startIcon={<UploadFileRoundedIcon />}
+              >
+                Import
+                <input
+                  hidden
+                  type="file"
+                  accept=".xlsx,.xls"
+                  onChange={uploadExcel}
+                />
+              </Button>
             )}
-            icon={<AddRoundedIcon />}
-            color="success.main"
-          />
-        </Grid>
-        <Grid size={{ xs: 12 }}>
-          <SectionCard
-            title="Lead queue"
-            subtitle="Sorted by urgency and expected value"
+            <Button
+              variant="outlined"
+              color="inherit"
+              startIcon={<FileDownloadRoundedIcon />}
+              onClick={() => setDownloadDialogOpen(true)}
+            >
+              Export
+            </Button>
+          </>
+        }
+      />
+      <SectionCard>
+        <LeadFilters
+          stages={LEAD_STATUSES}
+          users={users}
+          filters={filters}
+          apply={applyFilters}
+          search={leadSearch}
+          setSearch={(value) => {
+            if (focusedLeadId) setSearchParams({});
+            setLeadSearch(value);
+          }}
+        />
+        {requestingVisit && (
+          <Alert
+            severity="info"
+            sx={{ mb: 2 }}
+            onClose={() => setSearchParams({})}
+          >
+            Select a lead to request a site visit.
+          </Alert>
+        )}
+        {focusedLeadId && (
+          <Alert
+            severity="info"
+            sx={{ mb: 2 }}
             action={
-              <Box
-                sx={{
-                  display: "grid",
-                  gridTemplateColumns: {
-                    xs: canAssign ? "1fr 1fr" : "1fr",
-                    sm: "auto auto auto",
-                  },
-                  gap: 1,
-                  width: { xs: "100%", sm: "auto" },
-                  alignItems: "center",
+              <Button
+                onClick={() => {
+                  setLeadSearch("");
+                  applyFilters({}, "");
                 }}
               >
-                {canAssign && (
-                  <Button
-                    component="label"
-                    variant="outlined"
-                    startIcon={<UploadFileRoundedIcon />}
-                    sx={{
-                      borderRadius: 2,
-                      textTransform: "none",
-                      width: { xs: "100%", sm: "auto" },
-                      justifyContent: "center",
-                      minHeight: 40,
-                      px: { xs: 1, sm: 2 },
-                      whiteSpace: "nowrap",
-                    }}
-                  >
-                    Upload Excel
-                    <input
-                      hidden
-                      type="file"
-                      accept=".xlsx,.xls"
-                      onChange={uploadExcel}
-                    />
-                  </Button>
-                )}
-                <Button
-                  variant="outlined"
-                  startIcon={<FileDownloadRoundedIcon />}
-                  sx={{
-                    borderRadius: 2,
-                    textTransform: "none",
-                    width: { xs: "100%", sm: "auto" },
-                    justifyContent: "center",
-                    minHeight: 40,
-                    px: { xs: 1, sm: 2 },
-                    whiteSpace: "nowrap",
-                  }}
-                  onClick={() => setDownloadDialogOpen(true)}
-                >
-                  Download Excel
-                </Button>
-                {canAssign && (
-                  <Button
-                    variant="contained"
-                    startIcon={<AddRoundedIcon />}
-                    sx={{
-                      borderRadius: 2,
-                      textTransform: "none",
-                      width: { xs: "100%", sm: "auto" },
-                      justifyContent: "center",
-                      gridColumn: { xs: "1 / -1", sm: "auto" },
-                      minHeight: 40,
-                      px: { xs: 1, sm: 2 },
-                      whiteSpace: "nowrap",
-                    }}
-                    type="submit"
-                    form="lead-create-form"
-                  >
-                    Add lead
-                  </Button>
-                )}
-              </Box>
+                Show all
+              </Button>
             }
           >
-            <TextField
-              value={leadSearch}
-              onChange={(event) => {
-                if (focusedLeadId) {
-                  setSearchParams({});
-                }
-                setLeadSearch(event.target.value);
-              }}
-              placeholder="Search leads by name, phone, email, location, source, requirement..."
-              fullWidth
-              size="small"
-              sx={{ mb: 2 }}
-              slotProps={{
-                input: {
-                  startAdornment: (
-                    <InputAdornment position="start">
-                      <SearchRoundedIcon fontSize="small" />
-                    </InputAdornment>
-                  ),
-                  endAdornment: leadSearch ? (
-                    <InputAdornment position="end">
-                      <IconButton
-                        edge="end"
-                        size="small"
-                        aria-label="Clear lead search"
-                        onClick={() => setLeadSearch("")}
-                      >
-                        <ClearRoundedIcon fontSize="small" />
-                      </IconButton>
-                    </InputAdornment>
-                  ) : null,
-                },
-              }}
-            />
-            {focusedLeadId && (
-              <Alert
-                severity="info"
-                sx={{ mb: 2 }}
-                action={
-                  <Button
-                    color="inherit"
-                    size="small"
-                    onClick={() => setSearchParams({})}
-                  >
-                    Show all
-                  </Button>
-                }
-              >
-                Showing the follow-up lead selected from the dashboard.
-              </Alert>
-            )}
-            {canAssign && (
-              <Stack
-                id="lead-create-form"
-                component="form"
-                onSubmit={createLead}
-                direction={{ xs: "column", md: "row" }}
-                spacing={1.5}
-                sx={{ mb: 2 }}
-              >
-                <TextField
-                  label="Name"
-                  name="name"
-                  value={form.name}
-                  onChange={updateField}
-                  required
-                  size="small"
+            Showing lead #{focusedLeadId}
+          </Alert>
+        )}
+        <Box
+          sx={{
+            display: "flex",
+            alignItems: "center",
+            flexWrap: "wrap",
+            gap: 1.5,
+            mb: 1.5,
+          }}
+        >
+          <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
+            {leadsLoading
+              ? "Loading leads…"
+              : failed
+                ? "Leads unavailable"
+                : leadPage.totalElements + " leads"}
+          </Typography>
+          {!failed && !leadsLoading && leadRows.length > 0 && (
+            <Typography variant="body2" color="text.secondary">
+              On this page · {hotLeads} hot ·{" "}
+              {formatIndianMoney(averageDealSize)} average deal
+            </Typography>
+          )}
+          <Box sx={{ flexGrow: 1 }} />
+          {["OWNER", "ADMIN"].includes(user?.role) && (
+            <SalesRules users={users} />
+          )}
+        </Box>
+        {selected && (
+          <SalesPanel
+            requestingVisit={requestingVisit}
+            lead={selected}
+            canAssign={canAssign}
+            close={() => setSelected(null)}
+            refresh={() => {
+              if (requestingVisit) setSearchParams({});
+              setRefreshKey((k) => k + 1);
+            }}
+          />
+        )}
+        {(creating || leadToUpdate) && (
+          <LeadForm
+            lead={leadToUpdate}
+            users={users}
+            locations={leadFilterOptions.locations}
+            stages={LEAD_STATUSES}
+            canAssign={canAssign}
+            close={() => {
+              setCreating(false);
+              setLeadToUpdate(null);
+            }}
+            onSaved={() => {
+              if (creating) {
+                setLeadSearch("");
+                applyFilters({}, "");
+              }
+              setCreating(false);
+              setLeadToUpdate(null);
+              setLeadsLoading(true);
+              setRefreshKey((k) => k + 1);
+            }}
+          />
+        )}
+        {uploadState.message && (
+          <Alert
+            severity={uploadState.active ? "info" : "success"}
+            sx={{ mb: 2 }}
+          >
+            <Stack spacing={1}>
+              <Typography variant="body2">{uploadState.message}</Typography>
+              {uploadState.active && (
+                <LinearProgress
+                  variant="determinate"
+                  value={uploadState.progress}
                 />
-                <TextField
-                  label="Phone"
-                  name="contact"
-                  value={form.contact}
-                  onChange={updateField}
-                  required
-                  size="small"
-                />
-                <TextField
-                  select
-                  label="Location"
-                  value={newLocationOpen ? OTHER_LOCATION_VALUE : form.location}
-                  onChange={updateLocationSelection}
-                  size="small"
-                  sx={{ minWidth: 170 }}
-                >
-                  <MenuItem value="">Select location</MenuItem>
-                  {locationOptions.map((option) => (
-                    <MenuItem key={option.value} value={option.value}>
-                      {option.label}
-                    </MenuItem>
-                  ))}
-                  <MenuItem value={OTHER_LOCATION_VALUE}>Other</MenuItem>
-                </TextField>
-                {newLocationOpen && (
-                  <TextField
-                    label="New location"
-                    name="location"
-                    value={form.location}
-                    onChange={updateField}
-                    required
-                    size="small"
-                  />
-                )}
-                <TextField
-                  label="Email"
-                  name="email"
-                  value={form.email}
-                  onChange={updateField}
-                  size="small"
-                />
-                <TextField
-                  label="Requirement"
-                  name="enqueryType"
-                  value={form.enqueryType}
-                  onChange={updateField}
-                  size="small"
-                />
-                <TextField
-                  label="Remarks"
-                  name="remarks"
-                  value={form.remarks}
-                  onChange={updateField}
-                  size="small"
-                />
-                <TextField
-                  label="Value"
-                  name="value"
-                  value={form.value}
-                  onChange={updateField}
-                  placeholder="e.g. 5 Lakh"
-                  size="small"
-                />
-                <TextField
-                  select
-                  label="Salesperson"
-                  name="assignedUserId"
-                  value={form.assignedUserId}
-                  onChange={updateField}
-                  size="small"
-                  sx={{ minWidth: 170 }}
-                >
-                  <MenuItem value="">Unassigned</MenuItem>
-                  {salesOptions.map((option) => (
-                    <MenuItem key={option.value} value={option.value}>
-                      {option.label}
-                    </MenuItem>
-                  ))}
-                </TextField>
-              </Stack>
-            )}
-            {uploadState.message && (
-              <Alert severity={uploadState.active ? "info" : "success"} sx={{ mb: 2 }}>
-                <Stack spacing={1}>
-                  <Typography variant="body2">{uploadState.message}</Typography>
-                  {uploadState.active && (
-                    <LinearProgress variant="determinate" value={uploadState.progress} />
-                  )}
-                </Stack>
-              </Alert>
-            )}
-            {leadsLoading && <LinearProgress sx={{ mb: 2 }} />}
-            <DataTable
-              columns={columns}
-              rows={leadRows}
-              rowActions={rowActions}
-              pagination={{
-                count: leadPage.totalElements,
-                page: leadPageRequest.page,
-                rowsPerPage: leadPageRequest.size,
-                onPageChange: (_event, page) => {
+              )}
+            </Stack>
+          </Alert>
+        )}
+        {leadsLoading && <LinearProgress sx={{ mb: 2 }} />}
+        {failed && !leadsLoading && (
+          <Alert
+            severity="error"
+            action={
+              <Button
+                onClick={() => {
                   setLeadsLoading(true);
-                  setLeadPageRequest((current) => ({ ...current, page }));
-                },
-                onRowsPerPageChange: (event) => {
-                  setLeadsLoading(true);
-                  setLeadPageRequest({
-                    page: 0,
-                    size: Number(event.target.value),
-                  });
-                },
-              }}
-            />
-          </SectionCard>
-        </Grid>
-      </Grid>
+                  setRefreshKey((k) => k + 1);
+                }}
+              >
+                Retry
+              </Button>
+            }
+          >
+            Could not load leads.
+          </Alert>
+        )}
+        {!failed && !leadsLoading && (
+          <DataTable
+            responsive
+            emptyMessage="No leads found. Try another search or change the filters."
+            columns={columns}
+            rows={leadRows}
+            rowActions={rowActions}
+            pagination={{
+              count: leadPage.totalElements,
+              page: leadPage.page,
+              rowsPerPage: leadPageRequest.size,
+              onPageChange: (_event, page) => {
+                setLeadsLoading(true);
+                setLeadPageRequest((current) => ({ ...current, page }));
+              },
+              onRowsPerPageChange: (event) => {
+                setLeadsLoading(true);
+                setLeadPageRequest({
+                  ...leadPageRequest,
+                  page: 0,
+                  size: Number(event.target.value),
+                });
+              },
+            }}
+          />
+        )}
+      </SectionCard>
 
       <Dialog
         open={downloadDialogOpen}
@@ -755,8 +613,12 @@ function Leads() {
         fullWidth
         maxWidth="sm"
       >
-        <DialogTitle>Download enquiries</DialogTitle>
-        <DialogContent>
+        <DialogTitle>Export leads to Excel</DialogTitle>
+        <DialogContent dividers>
+          <Typography variant="body2" sx={{ mb: 2 }} color="text.secondary">
+            Choose what to export. These filters are independent of the lead
+            list.
+          </Typography>
           <Grid container spacing={2} sx={{ pt: 1 }}>
             <Grid size={{ xs: 12, sm: 6 }}>
               <TextField
@@ -767,19 +629,29 @@ function Leads() {
                 onChange={updateExcelFilter}
                 fullWidth
                 size="small"
-                InputLabelProps={{ shrink: true }}
+                slotProps={{ inputLabel: { shrink: true } }}
               />
             </Grid>
             <Grid size={{ xs: 12, sm: 6 }}>
               <TextField
                 label="To date"
                 name="toDate"
+                error={Boolean(
+                  excelFilters.toDate &&
+                  excelFilters.fromDate > excelFilters.toDate,
+                )}
+                helperText={
+                  excelFilters.toDate &&
+                  excelFilters.fromDate > excelFilters.toDate
+                    ? "Choose a later end date"
+                    : ""
+                }
                 type="date"
                 value={excelFilters.toDate}
                 onChange={updateExcelFilter}
                 fullWidth
                 size="small"
-                InputLabelProps={{ shrink: true }}
+                slotProps={{ inputLabel: { shrink: true } }}
               />
             </Grid>
             <Grid size={{ xs: 12, sm: 6 }}>
@@ -891,221 +763,18 @@ function Leads() {
         </DialogContent>
         <DialogActions>
           <Button onClick={() => setDownloadDialogOpen(false)}>Cancel</Button>
-          <Button variant="contained" onClick={downloadExcel}>
+          <Button
+            disabled={
+              downloading ||
+              Boolean(
+                excelFilters.toDate &&
+                excelFilters.fromDate > excelFilters.toDate,
+              )
+            }
+            variant="contained"
+            onClick={downloadExcel}
+          >
             Download
-          </Button>
-        </DialogActions>
-      </Dialog>
-
-      <Dialog
-        open={Boolean(leadToUpdate)}
-        onClose={closeUpdateDialog}
-        fullWidth
-        maxWidth="md"
-      >
-        <DialogTitle>Update lead</DialogTitle>
-        <DialogContent>
-          <Grid container spacing={2} sx={{ pt: 1 }}>
-            <Grid size={{ xs: 12, sm: 6 }}>
-              <TextField
-                label="Name"
-                name="name"
-                value={updateForm.name}
-                onChange={updateUpdateFormField}
-                fullWidth
-                size="small"
-              />
-            </Grid>
-            <Grid size={{ xs: 12, sm: 6 }}>
-              <TextField
-                label="Phone"
-                name="contact"
-                value={updateForm.contact}
-                onChange={updateUpdateFormField}
-                fullWidth
-                size="small"
-              />
-            </Grid>
-            <Grid size={{ xs: 12, sm: 6 }}>
-              <TextField
-                label="Email"
-                name="email"
-                value={updateForm.email}
-                onChange={updateUpdateFormField}
-                fullWidth
-                size="small"
-              />
-            </Grid>
-            <Grid size={{ xs: 12, sm: 6 }}>
-              <TextField
-                label="Project"
-                name="projectName"
-                value={updateForm.projectName}
-                onChange={updateUpdateFormField}
-                fullWidth
-                size="small"
-              />
-            </Grid>
-            <Grid size={{ xs: 12, sm: 6 }}>
-              <TextField
-                select
-                label="Location"
-                value={
-                  updateLocationOpen
-                    ? OTHER_LOCATION_VALUE
-                    : updateForm.location
-                }
-                onChange={updateDialogLocationSelection}
-                fullWidth
-                size="small"
-              >
-                <MenuItem value="">Select location</MenuItem>
-                {locationOptions.map((option) => (
-                  <MenuItem key={option.value} value={option.value}>
-                    {option.label}
-                  </MenuItem>
-                ))}
-                <MenuItem value={OTHER_LOCATION_VALUE}>Other</MenuItem>
-              </TextField>
-            </Grid>
-            {updateLocationOpen && (
-              <Grid size={{ xs: 12, sm: 6 }}>
-                <TextField
-                  label="New location"
-                  name="location"
-                  value={updateForm.location}
-                  onChange={updateUpdateFormField}
-                  fullWidth
-                  required
-                  size="small"
-                />
-              </Grid>
-            )}
-            <Grid size={{ xs: 12, sm: 6 }}>
-              <TextField
-                label="Requirement"
-                name="enqueryType"
-                value={updateForm.enqueryType}
-                onChange={updateUpdateFormField}
-                fullWidth
-                size="small"
-              />
-            </Grid>
-            <Grid size={{ xs: 12, sm: 6 }}>
-              <TextField
-                select
-                label="Source"
-                name="source"
-                value={updateForm.source}
-                onChange={updateUpdateFormField}
-                fullWidth
-                size="small"
-              >
-                {[
-                  "Website",
-                  "Referral",
-                  "Campaign",
-                  "LinkedIn",
-                  "Walk-in",
-                  "99Acres",
-                  "Instagram",
-                  "Other",
-                ].map((source) => (
-                  <MenuItem key={source} value={source}>
-                    {source}
-                  </MenuItem>
-                ))}
-              </TextField>
-            </Grid>
-            <Grid size={{ xs: 12, sm: 6 }}>
-              <TextField
-                select
-                label="Status"
-                name="status"
-                value={updateForm.status}
-                onChange={updateUpdateFormField}
-                fullWidth
-                size="small"
-              >
-                {LEAD_STATUSES.map((status) => (
-                  <MenuItem key={status} value={status}>
-                    {status}
-                  </MenuItem>
-                ))}
-              </TextField>
-            </Grid>
-            <Grid size={{ xs: 12, sm: 6 }}>
-              <TextField
-                label="Value"
-                name="value"
-                value={updateForm.value}
-                onChange={updateUpdateFormField}
-                fullWidth
-                size="small"
-              />
-            </Grid>
-            {canAssign && (
-              <Grid size={{ xs: 12, sm: 6 }}>
-                <TextField
-                  select
-                  label="Salesperson"
-                  name="assignedUserId"
-                  value={updateForm.assignedUserId}
-                  onChange={updateUpdateFormField}
-                  fullWidth
-                  size="small"
-                >
-                  <MenuItem value="">Unassigned</MenuItem>
-                  {salesOptions.map((option) => (
-                    <MenuItem key={option.value} value={option.value}>
-                      {option.label}
-                    </MenuItem>
-                  ))}
-                </TextField>
-              </Grid>
-            )}
-            <Grid size={{ xs: 12 }}>
-              <TextField
-                label="Remarks"
-                name="remarks"
-                value={updateForm.remarks}
-                onChange={updateUpdateFormField}
-                fullWidth
-                multiline
-                minRows={3}
-                size="small"
-              />
-            </Grid>
-            <Grid size={{ xs: 12 }}>
-              <TextField
-                label="Message"
-                name="message"
-                value={updateForm.message}
-                onChange={updateUpdateFormField}
-                fullWidth
-                multiline
-                minRows={2}
-                size="small"
-              />
-            </Grid>
-            <Grid size={{ xs: 12 }}>
-              <TextField
-                label="Notes"
-                name="notes"
-                value={updateForm.notes}
-                onChange={updateUpdateFormField}
-                fullWidth
-                multiline
-                minRows={2}
-                size="small"
-              />
-            </Grid>
-          </Grid>
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={closeUpdateDialog}>Cancel</Button>
-          <Button variant="contained" onClick={saveLeadUpdate}>
-            Save
           </Button>
         </DialogActions>
       </Dialog>
@@ -1117,14 +786,13 @@ function Leads() {
         <DialogTitle>Convert lead to customer?</DialogTitle>
         <DialogContent>
           <DialogContentText>
-            Are you sure you want to change the status of lead to customer? This
-            cannot be undone.
+            Convert {leadToConvert?.name} to a customer? This cannot be undone.
           </DialogContentText>
         </DialogContent>
         <DialogActions>
-          <Button onClick={() => setLeadToConvert(null)}>No</Button>
-          <Button variant="contained" onClick={convertLead} autoFocus>
-            Yes
+          <Button onClick={() => setLeadToConvert(null)}>Cancel</Button>
+          <Button variant="contained" onClick={convertLead}>
+            Convert lead
           </Button>
         </DialogActions>
       </Dialog>
@@ -1139,8 +807,8 @@ function Leads() {
         <DialogTitle>Delete lead?</DialogTitle>
         <DialogContent>
           <DialogContentText>
-            Add a remark for deleting this lead. This will help in future
-            analysis of lost leads and cannot be undone.
+            Enter a reason for deleting {leadToDelete?.name}. This cannot be
+            undone.
           </DialogContentText>
           <TextField
             label="Delete remark"
@@ -1160,16 +828,15 @@ function Leads() {
               setDeleteRemark("");
             }}
           >
-            No
+            Cancel
           </Button>
           <Button
             color="error"
             variant="contained"
             onClick={deleteLead}
             disabled={!deleteRemark.trim()}
-            autoFocus
           >
-            Yes
+            Delete lead
           </Button>
         </DialogActions>
       </Dialog>

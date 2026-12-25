@@ -24,6 +24,9 @@ import Properties from "./pages/Properties";
 import Reports from "./pages/Reports";
 import Team from "./pages/Team";
 
+import EventIcon from "@mui/icons-material/Event";
+import Visits from "./pages/Visits";
+
 export const appRoutes = [
   {
     label: "Dashboard",
@@ -38,6 +41,13 @@ export const appRoutes = [
     icon: <PersonSearchRoundedIcon fontSize="small" />,
     element: <Leads />,
     roles: ["OWNER", "MANAGER", "SALES"],
+  },
+  {
+    label: "Site visits",
+    path: "/site-visits",
+    icon: <EventIcon fontSize="small" />,
+    element: <Visits />,
+    roles: ["OWNER","ADMIN","MANAGER","SALES"],
   },
   {
     label: "Customers",

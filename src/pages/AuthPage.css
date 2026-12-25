@@ -1,0 +1,52 @@
+.auth {
+  min-height: 100svh;
+  background: white;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  padding: 20px;
+}
+.auth-panel {
+  padding: 16px 4vw;
+  display: grid;
+  grid-template-rows: 1fr auto 1fr;
+}
+.auth header {
+  display: flex;
+  align-self: start;
+  align-items: center;
+  gap: 16px;
+  font-weight: 600;
+  font-size: 15px;
+}
+.auth header img { width: 142px; margin-left: -7px; mix-blend-mode: multiply; }
+.auth header span { border-left: 1px solid #ced7db; padding-left: 18px; color: #526570; }
+.auth form { width: min(100%, 410px); margin: 44px auto; }
+.auth h1 { font-size: clamp(32px, 3.2vw, 46px); letter-spacing: -.045em; line-height: 1.12; margin: 0; }
+.auth p { margin: 12px 0 36px; color: #60717c; font-size: 17px; }
+.auth label { display: block; margin: 22px 0 8px; font-size: 14px; font-weight: 600; }
+.auth-field {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 52px;
+  border-radius: 10px;
+  border: 1px solid #cbd5dc;
+  padding: 0 8px 0 15px;
+  box-shadow: 0 2px 3px #0c293705;
+}
+.auth-field:focus-within { border-color: #e34815; box-shadow: 0 0 0 3px #ff521519; }
+.auth-field svg { color: #677c89; font-size: 21px; }
+.auth input { min-width: 0; flex: 1; border: 0; outline: none; font: inherit; color: inherit; }
+.auth input::placeholder { color: #758591; font-size: 15px; }
+.auth-switch { font-size: 14px; text-align: center; margin-top: 26px; color: #566875; }
+.auth a { color: #bf390d; font-weight: 600; text-decoration: none; white-space: nowrap; }
+.auth a:hover { text-decoration: underline; }
+.auth [role=alert] { color: #ad2318; margin-top: 15px; font-size: 14px; }
+.auth footer { align-self: end; font-size: 13px; color: #657986; }
+.auth-art { background: #ffe2c9 url("../assets/villa.jpg") center / cover; border-radius: 24px; }
+@media (max-width: 840px) {
+  .auth { grid-template-columns: 1fr; padding: 0; }
+  .auth-panel { padding: 24px; }
+  .auth-art { display: none; }
+  .auth header, .auth footer { width: min(100%, 410px); margin-inline: auto; }
+}

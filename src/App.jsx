@@ -8,8 +8,8 @@ import { appRoutes } from "./routes";
 function App() {
   return (
     <Routes>
-      <Route path="/login" element={<AuthPage mode="login" />} />
-      <Route path="/signup" element={<AuthPage mode="signup" />} />
+      <Route path="/login" element={<AuthPage key="login" mode="login" />} />
+      <Route path="/signup" element={<AuthPage key="signup" mode="signup" />} />
       <Route element={<ProtectedRoute />}>
         <Route element={<AppLayout />}>
           {appRoutes.map((route) => (

@@ -9,8 +9,9 @@ function SectionCard({ title, subtitle, action, children, sx }) {
       sx={{
         border: "1px solid",
         borderColor: "divider",
-        borderRadius: 2,
-        p: 2.5,
+        borderRadius: "14px",
+        boxShadow: "0 2px 5px #102b3b05",
+        p: { xs: 2, sm: 2.5 },
         ...sx,
       }}
     >

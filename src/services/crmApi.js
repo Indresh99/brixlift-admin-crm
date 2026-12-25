@@ -71,7 +71,7 @@ async function readErrorMessage(response) {
   try {
     const payload = await response.json();
     return (
-      payload.message ||
+      payload.errorDescription || payload.message ||
       payload.error ||
       `Request failed with status ${response.status}`
     );
@@ -128,6 +128,14 @@ export const crmApi = {
   getNotifications: () => request("/notifications"),
   markNotificationRead: (id) => patch(`/notifications/${id}/read`, {}),
   markAllNotificationsRead: () => patch("/notifications/read-all", {}),
+  pendingVisits: () => request("/site-visits/pending"),
+  visits: (from,until) => request(`/site-visits?from=${from}&until=${until}`),
+  requestVisit: data => post("/site-visits",data),
+  changeVisit: (id,data) => patch(`/site-visits/${id}`,data),
+  salesHistory: id => request(`/leads/${id}/sales`),
+  salesAction: (id,data) => post(`/leads/${id}/sales`,data),
+  salesRules: () => request("/sales-rules"),
+  saveRules: data => post("/sales-rules",data),
   getLeads: (params = {}) => request(`/leads${toQueryString(params)}`),
   createLead: (payload) => post("/leads", payload),
   updateLead: (id, payload) => patch(`/leads/${id}`, payload),
@@ -141,6 +149,8 @@ export const crmApi = {
   },
   downloadLeadsExcel: (filters) =>
     requestBlob(`/leads/excel/download${toQueryString(filters)}`),
+  buyer: (id) => request(`/customers/${id}`),
+  withdraw: (id) => post(`/customers/${id}/withdraw`, {}),
   getCustomers: () => request("/customers"),
   updateCustomer: (id, payload) => patch(`/customers/${id}`, payload),
   openMedia: (id,name) => post("/projects/media?" + new URLSearchParams(id ? {project:id} : {name:name || "project"}),{}),

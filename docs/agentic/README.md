@@ -55,3 +55,25 @@ A replacement PDF gets a separate review. The version selector opens previous re
 The production workflow uses AWS_ACCOUNT_ID, SITE_DOMAIN, TF_STATE_BUCKET, AWS_ROLE_TO_ASSUME and ADMIN_CRM_PROD_ACM_CERTIFICATE_ARN. Use a certificate in us-east-1 for admin-crm under the target zone. The bucket is brixlift-sydney-admin-crm followed by the account number. The Terraform state key is admin-crm/prod/terraform.tfstate. Run terraform test inside terraform/prod to exercise a separate account with a mock provider. The API uses HTTPS under the same zone. No browser code should call the scraper directly.
 
 During the website migration, pushes to main and ordinary manual runs plan and build only. Once the API supports the project and brochure endpoints, run Deploy To Prod on main with deploy enabled to publish the CRM bundle.
+
+
+## Website buyer intake
+
+Open Customers and select the buyer name to inspect preferences and enquiry permission history. Record withdrawal only on buyer request. Review indicates a possible shared number for new website buyers. The backend scopes details and withdrawals by assignment.
+
+
+## Sales operations
+
+In Leads, select the temperature and score to see history, schedule or complete a follow-up, record a call/email/WhatsApp outcome, record buyer interest or close as Booked or Lost. Communication entries record completed interactions and send no messages. Enter dates in browser local time. Dashboard tasks show overdue and today's work in India time. Scheduling again replaces the open due date and preserves the previous entry.
+
+Owners configure Scoring and routing. Project and location keys match exact names. New leads use saved weights. Select Recalculate for older leads and Route for unassigned leads. Comparison and shortlist points require staff-recorded evidence. Repeated signals count once. Use Qualified for sales qualification. Conversion to customer closes a lead separately from recording a booking.
+
+
+## Site visits and Customer 360
+
+Use Leads → sales history → Site visit to request a slot. In Site visits, expand Awaiting confirmation for all dates or browse by week. Assign the lead before confirming. Rescheduling preserves pending or confirmed status. Complete after the start time and record feedback, or cancel. Slots are one hour in Pune time. Staff receive CRM notifications. Contact buyers separately to communicate confirmed times. Customers → buyer name shows linked enquiries, scheduled work, visit changes, communications and permissions. Only activity linked to leads visible to the viewer is included.
+
+
+## Buyer tools and optional activity
+
+Customer 360 displays website events the buyer chose to share and the sharing decision history. An empty list can mean no consent, expiry or erasure. Calculator values, saved reports and matching preferences stay on the device unless a buyer includes them in an enquiry. These signals do not change lead scores automatically.
