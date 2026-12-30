@@ -1,3 +1,5 @@
+import MenuItem from "@mui/material/MenuItem";
+import TextField from "@mui/material/TextField";
 import AddRoundedIcon from "@mui/icons-material/AddRounded";
 import DeleteRoundedIcon from "@mui/icons-material/DeleteRounded";
 import EditRoundedIcon from "@mui/icons-material/EditRounded";
@@ -31,6 +33,11 @@ function Properties() {
   const [propertyToDelete, setPropertyToDelete] = useState(null);
   const importInputRef = useRef(null);
   const propertyRows = useCrmResource(crmApi.getProperties, [], refreshKey);
+  const [projectFilter, setProjectFilter] = useState("all");
+  const projects = new Map(propertyRows.filter(row => row.projectId)
+    .map(row => [String(row.projectId), row.projectName]));
+  const visibleRows = propertyRows.filter(row => projectFilter === "all" ||
+    (row.projectId ? String(row.projectId) : row.projectName ? "unlinked" : "standalone") === projectFilter);
   const availableCount = propertyRows.filter(
     (property) => property.status === "AVAILABLE",
   ).length;
@@ -39,7 +46,7 @@ function Properties() {
 
   const columns = [
     { key: "title", label: "Property" },
-    { key: "projectName", label: "Project" },
+    { key: "projectName", label: "Project", render: value => value || "Standalone" },
     {
       key: "price",
       label: "Price",
@@ -135,7 +142,7 @@ function Properties() {
         <Grid size={{ xs: 12 }}>
           <SectionCard
             title="Property list"
-            subtitle="Limited listing data from the properties table"
+            subtitle="Filter inventory by project or view standalone properties."
             action={
               <Stack direction={{ xs: "column", sm: "row" }} spacing={1}>
               <input ref={importInputRef} hidden type="file" accept="application/json,.json" onChange={importExport} />
@@ -153,7 +160,14 @@ function Properties() {
               </Stack>
             }
           >
-            <DataTable columns={columns} rows={propertyRows} rowActions={rowActions} />
+            <TextField select label="Project" size="small" sx={{ minWidth: 240, mb: 2 }}
+              value={projectFilter} onChange={event => setProjectFilter(event.target.value)}>
+              <MenuItem value="all">All properties</MenuItem>
+              <MenuItem value="standalone">Standalone</MenuItem>
+              <MenuItem value="unlinked">Unlinked project names</MenuItem>
+              {[...projects].map(([id, name]) => <MenuItem key={id} value={id}>{name} · #{id}</MenuItem>)}
+            </TextField>
+            <DataTable key={projectFilter} columns={columns} rows={visibleRows} rowActions={rowActions} />
           </SectionCard>
         </Grid>
       </Grid>

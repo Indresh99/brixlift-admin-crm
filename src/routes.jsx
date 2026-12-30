@@ -1,3 +1,5 @@
+import Visitors from "./pages/Visitors";
+import InsightsIcon from "@mui/icons-material/Insights";
 import DashboardRoundedIcon from "@mui/icons-material/DashboardRounded";
 import GroupsRoundedIcon from "@mui/icons-material/GroupsRounded";
 import HomeWorkRoundedIcon from "@mui/icons-material/HomeWorkRounded";
@@ -28,6 +30,7 @@ import EventIcon from "@mui/icons-material/Event";
 import Visits from "./pages/Visits";
 
 export const appRoutes = [
+  { label: "Visitors", path: "/visitors", icon: <InsightsIcon fontSize="small" />, element: <Visitors />, roles: ["OWNER"] },
   {
     label: "Dashboard",
     path: "/",

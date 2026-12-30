@@ -8,13 +8,14 @@ export function withField(record, path, value) {
 export function projectForm(row) {
   return {
     name: row.name, manager: row.managerName, deadline: row.deadlineDate, budget: row.budgetAmount,
-    status: row.status, notes: row.notes, details: row.details,
+    status: row.status, notes: row.notes, details: row.details, ...(row.evidence ? { evidence: row.evidence } : {}),
   };
 }
 
 export function projectChanges(original, edits) {
   let patch = {};
   for (const [path, raw] of Object.entries(edits)) {
+    if (raw === undefined) continue;
     let value = typeof raw === "string" ? raw.trim() || null : raw;
     if (path === "details.bedrooms") {
       value = value ? value.split(",").map(Number) : [];

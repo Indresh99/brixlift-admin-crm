@@ -115,6 +115,7 @@ function deleteRequest(path, body) {
 }
 
 export const crmApi = {
+  getVisitors: () => request("/visitors"),
   login: (payload) => post("/auth/login", payload),
   signup: (payload) => post("/auth/signup", payload),
   getMe: () => request("/me"),
@@ -196,8 +197,8 @@ export const crmApi = {
   getReports: () => request("/reports"),
   getMailImportSettings: () => request("/settings/mail-import"),
   updateMailImportSettings: (payload) => patch("/settings/mail-import", payload),
-  getProperties: () => request("/properties"),
-  getProperty: (id) => request(`/properties/${id}`),
+  getProperties: () => request("/staff/properties"),
+  getProperty: (id) => request(`/staff/properties/${id}`),
   createProperty: (payload) => post("/properties", payload),
   updateProperty: (id, payload) => put(`/properties/${id}`, payload),
   deleteProperty: (id) => deleteRequest(`/properties/${id}`),

@@ -1,3 +1,6 @@
+import Autocomplete from "@mui/material/Autocomplete";
+import useCrmResource from "../hooks/useCrmResource";
+import { propertyTitle } from "../utils/propertyTitle";
 import PropertyInsights from "../components/PropertyInsights";
 import { insightsPayload } from "../utils/propertyInsights";
 import AddRoundedIcon from "@mui/icons-material/AddRounded";
@@ -228,6 +231,12 @@ function PropertyEditor() {
   const promoVideoInputRef = useRef(null);
   const { state } = useLocation();
   const [form, setForm] = useState(() => ({ ...emptyProperty, ...(state?.importedProperty || {}) }));
+  const projects = useCrmResource(crmApi.getProjects, []);
+  const [automatic, setAutomatic] = useState(isNew);
+  const suggestion = propertyTitle(form);
+  const title = automatic ? suggestion : form.title;
+  const selected = projects.find(project => project.id === form.projectId)
+    || (form.projectName ? { id: form.projectId, name: form.projectName } : null);
   const [savingProperty, setSavingProperty] = useState(false);
   const [uploadingMainImage, setUploadingMainImage] = useState(false);
   const [uploadingGalleryImages, setUploadingGalleryImages] = useState(false);
@@ -333,7 +342,7 @@ function PropertyEditor() {
     event.preventDefault();
     setSavingProperty(true);
     try {
-      const payload = toPayload(form);
+      const payload = toPayload({ ...form, title });
       isNew
         ? await crmApi.createProperty(payload)
         : await crmApi.updateProperty(id, payload);
@@ -359,7 +368,7 @@ function PropertyEditor() {
     setUploadingMainImage(true);
     emitToast("Uploading main image...", "info");
     try {
-      const response = await crmApi.uploadPropertyImages([files[0]], form.projectName || form.title);
+      const response = await crmApi.uploadPropertyImages([files[0]], form.projectName || title);
       const urls = response.urls || [];
       setForm((current) => ({
         ...current,
@@ -386,7 +395,7 @@ function PropertyEditor() {
       "info",
     );
     try {
-      const response = await crmApi.uploadPropertyImages(files, form.projectName || form.title);
+      const response = await crmApi.uploadPropertyImages(files, form.projectName || title);
       const urls = response.urls || [];
       setForm((current) => {
         const existingUrls = splitLines(current.imageUrlsText);
@@ -417,7 +426,7 @@ function PropertyEditor() {
     setUploadingBrochure(true);
     emitToast("Uploading brochure...", "info");
     try {
-      const response = await crmApi.uploadPropertyBrochure(files[0], form.projectName || form.title);
+      const response = await crmApi.uploadPropertyBrochure(files[0], form.projectName || title);
       setForm((current) => ({
         ...current,
         brochureUrl: response.url || current.brochureUrl,
@@ -439,7 +448,7 @@ function PropertyEditor() {
     setUploadingPromoVideo(true);
     emitToast("Uploading promo video...", "info");
     try {
-      const response = await crmApi.uploadPropertyPromoVideo(files[0], form.projectName || form.title);
+      const response = await crmApi.uploadPropertyPromoVideo(files[0], form.projectName || title);
       setForm((current) => ({
         ...current,
         promoVideoUrl: response.url || current.promoVideoUrl,
@@ -522,21 +531,32 @@ function PropertyEditor() {
               onChange={updateField}
               required={isNew}
             />
-            <Field
-              name="title"
-              label="Title"
-              value={form.title}
-              onChange={updateField}
-              required
-              md={6}
-            />
-            <Field
-              name="projectName"
-              label="Project name"
-              value={form.projectName}
-              onChange={updateField}
-              required
-            />
+            <Grid size={{ xs: 12, md: 8 }}>
+              <TextField fullWidth required size="small" label="Property name" name="title"
+                value={title ?? ""}
+                onChange={(event) => { setAutomatic(false); updateField(event); }}
+                helperText={automatic ? "Updates with configuration, property type, purpose and location." : "Custom listing title"} />
+              {!automatic && <Button size="small" onClick={() => setAutomatic(true)}>
+                Use suggestion — {suggestion}
+              </Button>}
+            </Grid>
+            <Grid size={{ xs: 12, md: 4 }}>
+              <Autocomplete size="small" options={projects} value={selected}
+                getOptionLabel={(project) => project.name}
+                getOptionKey={(project) => project.id}
+                isOptionEqualToValue={(a, b) => a.id === b.id}
+                renderOption={({ key, ...props }, project) => (
+                  <li key={key} {...props}>{project.name} · #{project.id}</li>
+                )}
+                onChange={(_, project) => setForm(current => ({
+                  ...current, projectId: project?.id ?? null, projectName: project?.name ?? "",
+                }))}
+                renderInput={(params) => <TextField {...params} label="Project (optional)"
+                  placeholder="Standalone property"
+                  helperText={selected && !selected.id
+                    ? "Unlinked name. Select a project to link or clear for standalone."
+                    : "Leave empty for a standalone property."} />} />
+            </Grid>
             <Field
               name="builderName"
               label="Builder name"
@@ -1578,6 +1598,7 @@ function toPayload(form) {
     insights: insightsPayload(form.insights),
     propertyCode: cleanString(form.propertyCode),
     title: cleanString(form.title),
+    projectId: form.projectId ?? (form.projectName ? undefined : null),
     projectName: cleanString(form.projectName),
     builderName: cleanString(form.builderName),
     reraNumber: cleanString(form.reraNumber),

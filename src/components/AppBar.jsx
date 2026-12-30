@@ -27,7 +27,7 @@ import { formatDateTime } from "../utils/formatDateTime";
 const groups = [
   ["Workspace", ["/", "/leads", "/site-visits", "/customers"]],
   ["Inventory", ["/projects", "/properties"]],
-  ["Operations", ["/activity", "/mail", "/careers", "/blogs", "/team", "/reports"]],
+  ["Operations", ["/visitors", "/activity", "/mail", "/careers", "/blogs", "/team", "/reports"]],
 ];
 
 function notificationTarget(notification) {
