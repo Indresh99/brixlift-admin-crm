@@ -54,7 +54,7 @@ A replacement PDF gets a separate review. The version selector opens previous re
 
 The production workflow uses AWS_ACCOUNT_ID, SITE_DOMAIN, TF_STATE_BUCKET, AWS_ROLE_TO_ASSUME and ADMIN_CRM_PROD_ACM_CERTIFICATE_ARN. Use a certificate in us-east-1 for admin-crm under the target zone. The bucket is brixlift-sydney-admin-crm followed by the account number. The Terraform state key is admin-crm/prod/terraform.tfstate. Run terraform test inside terraform/prod to exercise a separate account with a mock provider. The API uses HTTPS under the same zone. No browser code should call the scraper directly.
 
-During the website migration, pushes to main and ordinary manual runs plan and build only. Once the API supports the project and brochure endpoints, run Deploy To Prod on main with deploy enabled to publish the CRM bundle.
+Every push to main, including a merged PR, plans, builds, and publishes the CRM bundle. Manual runs plan and build only unless Deploy To Prod is run on main with deploy enabled.
 
 
 ## Website buyer intake
@@ -117,3 +117,6 @@ For published projects and available properties, use the actual locality and cit
 ### Listing names and projects
 
 Deploy the backend with V9 first. In Properties, choose a project by name and ID or leave the picker empty for standalone inventory. Clear an existing selection to detach. Use the project filter to see linked inventory, standalone listings or unlinked imported and legacy names. Confirm those names manually before linking. New titles follow configuration, type, purpose and location until edited. Use suggestion restores automatic naming. Existing titles remain unchanged unless edited.
+
+### Multiple listings
+Select a shared project, add one configuration per flat and enter each price. Each row previews its generated name and accepts its own photos and floor plans. The first photo is the main image. Use Make main to promote another photo and keep the old cover in the gallery. Removing every photo leaves that listing without images. Existing and imported galleries initialize only the original flat. Saving creates separate records. On edit the first row keeps its ID and code, and added rows get new IDs and codes. Reopen each flat separately for subsequent changes.

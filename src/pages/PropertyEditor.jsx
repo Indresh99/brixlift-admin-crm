@@ -1,3 +1,4 @@
+import { flatPhotos, makeMain } from "../utils/flatPhotos";
 import Autocomplete from "@mui/material/Autocomplete";
 import useCrmResource from "../hooks/useCrmResource";
 import { propertyTitle } from "../utils/propertyTitle";
@@ -21,7 +22,7 @@ import Stack from "@mui/material/Stack";
 import Switch from "@mui/material/Switch";
 import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import PageHeader from "../components/PageHeader";
 import SectionCard from "../components/SectionCard";
@@ -188,10 +189,8 @@ const emptyProperty = {
   premium: false,
   viewsCount: 0,
   inquiriesCount: 0,
-  mainImageUrl: "",
   brochureUrl: "",
   promoVideoUrl: "",
-  imageUrlsText: "",
   amenities: defaultAmenities,
   configurations: [
     {
@@ -225,28 +224,25 @@ function PropertyEditor() {
   const { id } = useParams();
   const navigate = useNavigate();
   const isNew = !id;
-  const mainImageInputRef = useRef(null);
-  const galleryImageInputRef = useRef(null);
   const brochureInputRef = useRef(null);
   const promoVideoInputRef = useRef(null);
   const { state } = useLocation();
-  const [form, setForm] = useState(() => ({ ...emptyProperty, ...(state?.importedProperty || {}) }));
+  const [form, setForm] = useState(() => {
+    const initial = { ...emptyProperty, ...state?.importedProperty };
+    return { ...initial, configurations: initial.configurations.map((option, index) => ({
+      ...option, photoUrls: flatPhotos(initial, option, index),
+    })) };
+  });
   const projects = useCrmResource(crmApi.getProjects, []);
   const [automatic, setAutomatic] = useState(isNew);
   const suggestion = propertyTitle(form);
-  const title = automatic ? suggestion : form.title;
+  const multiple = form.configurations.length > 1;
+  const title = multiple || automatic ? suggestion : form.title;
   const selected = projects.find(project => project.id === form.projectId)
     || (form.projectName ? { id: form.projectId, name: form.projectName } : null);
   const [savingProperty, setSavingProperty] = useState(false);
-  const [uploadingMainImage, setUploadingMainImage] = useState(false);
-  const [uploadingGalleryImages, setUploadingGalleryImages] = useState(false);
   const [uploadingBrochure, setUploadingBrochure] = useState(false);
   const [uploadingPromoVideo, setUploadingPromoVideo] = useState(false);
-  const imageUrls = useMemo(
-    () => splitLines(form.imageUrlsText),
-    [form.imageUrlsText],
-  );
-
   useEffect(() => {
     if (isNew) return;
     crmApi.getProperty(id).then((property) => {
@@ -292,6 +288,7 @@ function PropertyEditor() {
   };
 
   const updateConfiguration = (index, field, value) => {
+    if (["bedrooms", "configurationLabel", "carpetAreaSqFt", "builtUpAreaSqFt", "superBuiltUpAreaSqFt"].includes(field)) setAutomatic(true);
     setForm((current) => ({
       ...current,
       configurations: current.configurations.map((configuration, itemIndex) =>
@@ -300,6 +297,20 @@ function PropertyEditor() {
           : configuration,
       ),
     }));
+  };
+
+  const [uploadingOption, setUploadingOption] = useState(false);
+  const uploadOption = async (index, field, files) => {
+    if (!files.length) return;
+    setUploadingOption(true);
+    try {
+      const { urls } = await crmApi.uploadPropertyImages(files, form.projectName || title);
+      updateConfiguration(index, field, [...new Set([...(form.configurations[index][field] || []), ...urls])]);
+    } catch (error) {
+      emitToast(error.message || "Upload failed");
+    } finally {
+      setUploadingOption(false);
+    }
   };
 
   const addConfiguration = () => {
@@ -340,14 +351,22 @@ function PropertyEditor() {
 
   const saveProperty = async (event) => {
     event.preventDefault();
+    if (uploadingOption || savingProperty) return;
     setSavingProperty(true);
     try {
+      if (form.configurations.some(option => option.pendingPhotoUrl?.trim())) {
+        throw new Error("Add or clear the pending photo URL before saving.");
+      }
       const payload = toPayload({ ...form, title });
-      isNew
+      if (multiple && !form.projectId) throw new Error("Select a project to link these listings.");
+      if (multiple && payload.configurations.some(option => !(option.price > 0))) {
+        throw new Error("Enter a price for every listing.");
+      }
+      const result = isNew
         ? await crmApi.createProperty(payload)
         : await crmApi.updateProperty(id, payload);
       emitToast(
-        isNew
+        multiple ? `${result.savedPropertyIds.length} properties saved.` : isNew
           ? "Property created successfully."
           : "Property saved successfully.",
         "success",
@@ -359,64 +378,6 @@ function PropertyEditor() {
       }
     } finally {
       setSavingProperty(false);
-    }
-  };
-
-  const uploadMainImage = async (event) => {
-    const files = event.target.files;
-    if (!files || files.length === 0) return;
-    setUploadingMainImage(true);
-    emitToast("Uploading main image...", "info");
-    try {
-      const response = await crmApi.uploadPropertyImages([files[0]], form.projectName || title);
-      const urls = response.urls || [];
-      setForm((current) => ({
-        ...current,
-        mainImageUrl: urls[0] || current.mainImageUrl,
-      }));
-      emitToast("Main image uploaded successfully.", "success");
-    } catch (error) {
-      if (!error.toastShown) {
-        emitToast(error.message || "Unable to upload main image.");
-      }
-    } finally {
-      setUploadingMainImage(false);
-      event.target.value = "";
-    }
-  };
-
-  const uploadGalleryImages = async (event) => {
-    const files = event.target.files;
-    if (!files || files.length === 0) return;
-    const fileCount = files.length;
-    setUploadingGalleryImages(true);
-    emitToast(
-      `Uploading ${fileCount} gallery image${fileCount === 1 ? "" : "s"}...`,
-      "info",
-    );
-    try {
-      const response = await crmApi.uploadPropertyImages(files, form.projectName || title);
-      const urls = response.urls || [];
-      setForm((current) => {
-        const existingUrls = splitLines(current.imageUrlsText);
-        const nextUrls = [...existingUrls, ...urls];
-        return {
-          ...current,
-          mainImageUrl: current.mainImageUrl || urls[0] || "",
-          imageUrlsText: nextUrls.join("\n"),
-        };
-      });
-      emitToast(
-        `${urls.length || fileCount} gallery image${(urls.length || fileCount) === 1 ? "" : "s"} uploaded successfully.`,
-        "success",
-      );
-    } catch (error) {
-      if (!error.toastShown) {
-        emitToast(error.message || "Unable to upload gallery images.");
-      }
-    } finally {
-      setUploadingGalleryImages(false);
-      event.target.value = "";
     }
   };
 
@@ -464,19 +425,6 @@ function PropertyEditor() {
     }
   };
 
-  const removeMainImage = () => {
-    setForm((current) => ({ ...current, mainImageUrl: "" }));
-  };
-
-  const removeGalleryImage = (urlToRemove) => {
-    setForm((current) => ({
-      ...current,
-      imageUrlsText: splitLines(current.imageUrlsText)
-        .filter((url) => url !== urlToRemove)
-        .join("\n"),
-    }));
-  };
-
   const removeBrochure = () => {
     setForm((current) => ({ ...current, brochureUrl: "" }));
   };
@@ -509,9 +457,9 @@ function PropertyEditor() {
           sx={{ borderRadius: 2, textTransform: "none" }}
           type="submit"
           form="property-editor-form"
-          disabled={savingProperty}
+          disabled={savingProperty || uploadingOption}
         >
-          {savingProperty ? "Saving..." : "Save property"}
+          {savingProperty ? "Saving..." : multiple ? `Save ${form.configurations.length} properties` : "Save property"}
         </Button>
       </Stack>
 
@@ -532,6 +480,7 @@ function PropertyEditor() {
               required={isNew}
             />
             <Grid size={{ xs: 12, md: 8 }}>
+              {multiple ? <Typography>Each flat gets its own name and property code. The first keeps the code above.</Typography> : <>
               <TextField fullWidth required size="small" label="Property name" name="title"
                 value={title ?? ""}
                 onChange={(event) => { setAutomatic(false); updateField(event); }}
@@ -539,6 +488,7 @@ function PropertyEditor() {
               {!automatic && <Button size="small" onClick={() => setAutomatic(true)}>
                 Use suggestion — {suggestion}
               </Button>}
+              </>}
             </Grid>
             <Grid size={{ xs: 12, md: 4 }}>
               <Autocomplete size="small" options={projects} value={selected}
@@ -551,11 +501,11 @@ function PropertyEditor() {
                 onChange={(_, project) => setForm(current => ({
                   ...current, projectId: project?.id ?? null, projectName: project?.name ?? "",
                 }))}
-                renderInput={(params) => <TextField {...params} label="Project (optional)"
+                renderInput={(params) => <TextField {...params} required={multiple} label={multiple ? "Shared project" : "Project (optional)"}
                   placeholder="Standalone property"
                   helperText={selected && !selected.id
                     ? "Unlinked name. Select a project to link or clear for standalone."
-                    : "Leave empty for a standalone property."} />} />
+                    : multiple ? "All listings will link to this project." : "Leave empty for a standalone property."} />} />
             </Grid>
             <Field
               name="builderName"
@@ -607,7 +557,7 @@ function PropertyEditor() {
 
         <SectionCard
           title="Configuration and pricing"
-          subtitle="Add every available unit type, area, floor, and price"
+          subtitle="Each configuration saves as a separate property. Shared details apply to every flat."
         >
           <Stack spacing={2}>
             {form.configurations.map((configuration, index) => (
@@ -629,12 +579,12 @@ function PropertyEditor() {
                   spacing={2}
                 >
                   <Typography variant="subtitle2" sx={{ fontWeight: 900 }}>
-                    Option {index + 1}
+                    {!isNew && index === 0 ? `Property #${id}` : `New property ${index + 1}`} · {multiple ? propertyTitle({ ...form, configurations: [configuration] }) : title}
                   </Typography>
                   <IconButton
                     aria-label="Remove configuration"
                     color="error"
-                    disabled={form.configurations.length === 1}
+                    disabled={uploadingOption || form.configurations.length === 1 || (!isNew && index === 0)}
                     onClick={() => removeConfiguration(index)}
                   >
                     <DeleteRoundedIcon />
@@ -656,7 +606,7 @@ function PropertyEditor() {
                     value={configuration.price}
                     onChange={updateConfiguration}
                     placeholder="e.g. 1.25 Crore"
-                    required={index === 0}
+                    required
                   />
                   <ConfigField
                     index={index}
@@ -745,6 +695,12 @@ function PropertyEditor() {
                     onChange={updateConfiguration}
                   />
                 </Grid>
+                <FlatMedia
+                  option={configuration}
+                  busy={uploadingOption}
+                  change={(field, urls) => updateConfiguration(index, field, urls)}
+                  upload={(field, files) => uploadOption(index, field, files)}
+                />
               </Stack>
             ))}
             <Button
@@ -1081,120 +1037,6 @@ function PropertyEditor() {
         </SectionCard>
 
         <SectionCard
-          title="Images"
-          subtitle="Upload listing images to Brixlift S3"
-        >
-          <Grid container spacing={2}>
-            <Grid size={{ xs: 12 }}>
-              <Typography variant="subtitle2" sx={{ fontWeight: 800, mb: 1 }}>
-                Main image
-              </Typography>
-              <Stack
-                direction={{ xs: "column", md: "row" }}
-                spacing={1}
-                alignItems={{ xs: "stretch", md: "center" }}
-              >
-                <input
-                  ref={mainImageInputRef}
-                  hidden
-                  type="file"
-                  accept="image/*"
-                  onChange={uploadMainImage}
-                />
-                <Field
-                  name="mainImageUrl"
-                  label="Main image URL"
-                  value={form.mainImageUrl}
-                  onChange={updateField}
-                  md={8}
-                />
-                <Button
-                  variant="outlined"
-                  startIcon={<UploadRoundedIcon />}
-                  sx={{
-                    borderRadius: 2,
-                    textTransform: "none",
-                    alignSelf: { md: "flex-start" },
-                  }}
-                  disabled={uploadingMainImage}
-                  onClick={() => mainImageInputRef.current?.click()}
-                >
-                  {uploadingMainImage ? "Uploading..." : "Upload main image"}
-                </Button>
-              </Stack>
-              {uploadingMainImage && (
-                <LinearProgress sx={{ mt: 1, borderRadius: 1 }} />
-              )}
-            </Grid>
-
-            {form.mainImageUrl && (
-              <Grid size={{ xs: 12, sm: 6, md: 3 }}>
-                <ImagePreview
-                  src={form.mainImageUrl}
-                  alt="Main property"
-                  onRemove={removeMainImage}
-                />
-              </Grid>
-            )}
-
-            <Grid size={{ xs: 12 }}>
-              <Typography
-                variant="subtitle2"
-                sx={{ fontWeight: 800, mb: 1, mt: 1 }}
-              >
-                Gallery images
-              </Typography>
-              <Stack spacing={1}>
-                <input
-                  ref={galleryImageInputRef}
-                  hidden
-                  type="file"
-                  accept="image/*"
-                  multiple
-                  onChange={uploadGalleryImages}
-                />
-                <Field
-                  name="imageUrlsText"
-                  label="Gallery image URLs"
-                  value={form.imageUrlsText}
-                  onChange={updateField}
-                  multiline
-                  md={12}
-                  placeholder="One image URL per line"
-                />
-                <Button
-                  variant="outlined"
-                  startIcon={<UploadRoundedIcon />}
-                  sx={{
-                    borderRadius: 2,
-                    textTransform: "none",
-                    alignSelf: "flex-start",
-                  }}
-                  disabled={uploadingGalleryImages}
-                  onClick={() => galleryImageInputRef.current?.click()}
-                >
-                  {uploadingGalleryImages
-                    ? "Uploading..."
-                    : "Upload gallery images"}
-                </Button>
-                {uploadingGalleryImages && (
-                  <LinearProgress sx={{ borderRadius: 1 }} />
-                )}
-              </Stack>
-            </Grid>
-            {imageUrls.map((url) => (
-              <Grid key={url} size={{ xs: 12, sm: 6, md: 3 }}>
-                <ImagePreview
-                  src={url}
-                  alt="Property"
-                  onRemove={() => removeGalleryImage(url)}
-                />
-              </Grid>
-            ))}
-          </Grid>
-        </SectionCard>
-
-        <SectionCard
           title="Brochure"
           subtitle="Upload the public property brochure to S3"
         >
@@ -1397,23 +1239,75 @@ function PropertyEditor() {
   );
 }
 
-function ImagePreview({ src, alt, onRemove }) {
+function FlatMedia({ option, busy, change, upload }) {
+  const photos = option.photoUrls || [];
+  const url = option.pendingPhotoUrl || "";
+  const setUrl = value => change("pendingPhotoUrl", value);
+  const addUrl = () => {
+    if (!/^https?:\/\//i.test(url.trim())) return emitToast("Enter an HTTP or HTTPS image URL.");
+    change("photoUrls", [...new Set([...photos, url.trim()])]);
+    setUrl("");
+  };
   return (
-    <div style={{ position: "relative" }}>
+    <Stack spacing={2}>
+      {["photoUrls", "floorPlanUrls"].map(field => {
+        const plans = field === "floorPlanUrls";
+        const urls = option[field] || [];
+        return <Stack key={field} spacing={1}>
+          <Stack direction="row" alignItems="center" justifyContent="space-between" flexWrap="wrap">
+            <Typography variant="subtitle2" fontWeight={800}>
+              {plans ? "Floor plans" : "Main image and gallery"}
+            </Typography>
+            <Button component="label" disabled={busy} startIcon={<UploadRoundedIcon />}>
+              {plans ? "Upload floor plans" : "Upload photos"}
+              <input hidden type="file" multiple accept="image/*" onChange={event => {
+                upload(field, Array.from(event.target.files));
+                event.target.value = "";
+              }} />
+            </Button>
+          </Stack>
+          {!plans && <>
+            <Typography variant="caption">The first photo is this flat’s main image. All other photos appear in its gallery.</Typography>
+            <Stack direction="row" spacing={1}>
+              <TextField fullWidth size="small" label="Photo URL" value={url} disabled={busy}
+                onChange={event => setUrl(event.target.value)}
+                onKeyDown={event => { if (event.key === "Enter") { event.preventDefault(); addUrl(); } }} />
+              <Button onClick={addUrl} disabled={busy || !url.trim()}>Add</Button>
+            </Stack>
+          </>}
+          <Stack direction="row" useFlexGap flexWrap="wrap" spacing={1.5}>
+            {urls.map((src, i) => <Stack width={152} key={src} alignItems="center">
+              <ImagePreview src={src} disabled={busy} plan={plans}
+                alt={plans ? "Floor plan" : i ? "Gallery photo" : "Main image"}
+                onRemove={() => change(field, urls.filter((_, j) => i !== j))} />
+              {!plans && (i === 0
+                ? <Typography variant="caption" fontWeight={800} mt={1}>Main image</Typography>
+                : <Button size="small" disabled={busy} onClick={() => change(field, makeMain(photos, src))}>Make main</Button>)}
+            </Stack>)}
+          </Stack>
+        </Stack>;
+      })}
+    </Stack>
+  );
+}
+
+function ImagePreview({ src, alt, onRemove, disabled, plan }) {
+  return (
+    <div style={{ position: "relative", width: "100%" }}>
       <img
         src={src}
         alt={alt}
         style={{
           width: "100%",
           aspectRatio: "4 / 3",
-          objectFit: "cover",
+          objectFit: plan ? "contain" : "cover",
           borderRadius: 8,
           display: "block",
         }}
       />
       <IconButton
         size="small"
-        aria-label="Remove image"
+        aria-label={`Remove ${alt}`} disabled={disabled}
         onClick={onRemove}
         sx={{
           position: "absolute",
@@ -1559,11 +1453,12 @@ function toForm(property) {
   return {
     ...emptyProperty,
     ...property,
-    configurations,
+    configurations: configurations.map((option, index) => ({
+      ...option, photoUrls: flatPhotos(property, option, index),
+    })),
     possessionDate: property.possessionDate || "",
     price: property.price ?? "",
     maintenanceCharges: property.maintenanceCharges ?? "",
-    imageUrlsText: (property.imageUrls || []).join("\n"),
     tagsText: (property.tags || []).join("\n"),
     brochureUrl: property.brochureUrl || "",
     promoVideoUrl: property.promoVideoUrl || "",
@@ -1603,10 +1498,8 @@ function toPayload(form) {
     builderName: cleanString(form.builderName),
     reraNumber: cleanString(form.reraNumber),
     propertyType: cleanString(form.propertyType),
-    mainImageUrl: cleanString(form.mainImageUrl),
     brochureUrl: cleanString(form.brochureUrl),
     promoVideoUrl: cleanString(form.promoVideoUrl),
-    imageUrls: splitLines(form.imageUrlsText),
     purpose: cleanString(form.purpose),
     propertySubType: cleanString(form.propertySubType),
     tags: splitLines(form.tagsText),
@@ -1670,6 +1563,8 @@ function toPayload(form) {
 
 function toConfigurationForm(configuration = {}) {
   return {
+    photoUrls: configuration.photoUrls || [],
+    floorPlanUrls: configuration.floorPlanUrls || [],
     configurationLabel: configuration.configurationLabel || "",
     price: configuration.price ?? "",
     maintenanceCharges: configuration.maintenanceCharges ?? "",
@@ -1688,6 +1583,8 @@ function toConfigurationForm(configuration = {}) {
 
 function toConfigurationPayload(configuration) {
   return {
+    photoUrls: configuration.photoUrls || [],
+    floorPlanUrls: configuration.floorPlanUrls || [],
     configurationLabel: cleanString(configuration.configurationLabel),
     price: parseIndianMoney(configuration.price),
     maintenanceCharges: parseIndianMoney(configuration.maintenanceCharges),

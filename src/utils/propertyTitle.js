@@ -1,13 +1,12 @@
-export function propertyTitle({ configurations = [], propertyType, purpose, locality, city }) {
+export function propertyTitle({ configurations = [], projectName, propertyType, purpose, locality, city }) {
   const apartment = /^(apartment|flat|multistorey apartment)$/i.test(propertyType);
   const residential = apartment || /villa|house|bungalow/i.test(propertyType);
-  const sizes = configurations.map(({ bedrooms, configurationLabel }) =>
-    Number(bedrooms) || Number(configurationLabel?.match(/(\d+(?:\.\d+)?)\s*bhk/i)?.[1])
-  ).filter(size => size > 0);
-  const layout = residential && sizes.length
-    ? [...new Set(sizes)].sort((a, b) => a - b).join(" / ") + " BHK" : "";
-  const type = apartment ? "Multistorey Apartment" : propertyType;
+  const flat = configurations[0] || {};
+  const bedrooms = Number(flat.bedrooms) || flat.configurationLabel?.match(/(\d+(?:\.\d+)?)\s*bhk/i)?.[1];
+  const layout = residential && bedrooms ? bedrooms + " BHK" : "";
+  const area = flat.carpetAreaSqFt || flat.builtUpAreaSqFt || flat.superBuiltUpAreaSqFt;
+  const type = apartment ? "Flat" : propertyType;
   const offer = purpose === "RENT" ? "for Rent" : purpose === "SALE" ? "for Sale" : "";
-  const location = [locality?.trim(), city?.trim()].filter(Boolean).join(", ");
-  return [layout, type, offer, location && "in " + location].filter(Boolean).join(" ");
+  const location = [projectName?.trim(), locality?.trim(), city?.trim()].filter(Boolean).join(", ");
+  return [layout, residential && area && area + " Sqft", type, offer, location && "in " + location].filter(Boolean).join(" ");
 }
