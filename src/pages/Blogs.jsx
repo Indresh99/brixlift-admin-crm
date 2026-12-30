@@ -1,3 +1,5 @@
+import Autocomplete from "@mui/material/Autocomplete";
+import directory from "../guide/directory.json";
 import AddRoundedIcon from "@mui/icons-material/AddRounded";
 import ArticleRoundedIcon from "@mui/icons-material/ArticleRounded";
 import CloseRoundedIcon from "@mui/icons-material/CloseRounded";
@@ -50,6 +52,7 @@ const emptyForm = {
   focusKeyword: "",
   canonicalUrl: "",
   tagsText: "",
+  localitySlugs: [],
   published: false,
   displayOrder: 0,
 };
@@ -79,7 +82,8 @@ function toForm(post) {
     metaDescription: post.metaDescription || "",
     focusKeyword: post.focusKeyword || "",
     canonicalUrl: post.canonicalUrl || "",
-    tagsText: (post.tags || []).join(", "),
+    tagsText: (post.tags || []).filter(tag => !tag.startsWith("locality:")).join(", "),
+    localitySlugs: (post.tags || []).filter(tag => tag.startsWith("locality:")).map(tag => tag.slice(9)),
     published: post.published ?? false,
     displayOrder: post.displayOrder ?? 0,
   };
@@ -102,7 +106,8 @@ function toPayload(form) {
     tags: form.tagsText
       .split(",")
       .map((tag) => tag.trim())
-      .filter(Boolean),
+      .filter(tag => tag && !tag.startsWith("locality:"))
+      .concat(form.localitySlugs.map(slug => "locality:" + slug)),
   };
 }
 
@@ -1055,6 +1060,16 @@ function Blogs() {
 
                 <SectionCard title="SEO and taxonomy">
                   <Stack spacing={1.5}>
+                    <Autocomplete
+                      multiple
+                      size="small"
+                      options={directory.locations.map(area => area.slug)}
+                      getOptionLabel={slug => directory.locations.find(area => area.slug === slug)?.name || slug}
+                      value={form.localitySlugs}
+                      onChange={(_, localitySlugs) => setForm(current => ({ ...current, localitySlugs }))}
+                      renderInput={params => <TextField {...params} label="Neighbourhood pages"
+                        helperText="Choose only areas covered by this article. Leave empty for a general guide." />}
+                    />
                     <TextField label="Tags" name="tagsText" value={form.tagsText} onChange={updateField} fullWidth size="small" helperText="Comma separated" />
                     <TextField label="SEO title" name="metaTitle" value={form.metaTitle} onChange={updateField} fullWidth size="small" helperText={`${form.metaTitle.length}/60 recommended`} />
                     <TextField label="Focus keyword" name="focusKeyword" value={form.focusKeyword} onChange={updateField} fullWidth size="small" />

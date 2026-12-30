@@ -1,3 +1,4 @@
+import ProjectEvidence from "./ProjectEvidence";
 import { useEffect, useState } from "react";
 import { Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, LinearProgress,
   MenuItem, Stack, TextField, Typography } from "@mui/material";
@@ -181,6 +182,7 @@ export default function ProjectEditor({ id, close, saved, imported }) {
             </Box>;
           })}
           {original.details && <>
+            <ProjectEvidence get={get} set={set} panel={panel} grid={grid} />
             <Typography fontWeight={700}>Media</Typography>
             <Box sx={grid}>
               {single("Brochure",get("details.gallery.brochure"),url=>set("details.gallery.brochure",url),"brochure")}

@@ -10,7 +10,7 @@ Location cards show sample listing photos for the selected city or locality. Lan
 
 **Review import** fetches property details. The [mapper](../../src/utils/magicbricks.js) preloads the [property editor](../../src/pages/PropertyEditor.jsx) with a single configuration. Check missing fields, image permissions and pricing before saving. On save, the backend copies Magicbricks images and PDF brochures to Brixlift S3. Other sources must be uploaded first. The editor uses `MB-<listing ID>` as the unique property code. Reimporting the same code fails instead of updating an existing property.
 
-Only **Save property** sends `POST /api/properties`. The default status is DRAFT. Public API reads may include drafts, so only save content suitable for public access.
+Only **Save property** sends `POST /api/properties`. The default status is DRAFT. Only AVAILABLE properties appear publicly. Staff inventory uses authenticated GET /api/staff/properties and its numeric ID route.
 
 Run `node --test test/magicbricks.test.js`, `npm run lint` and `npm run build` from the CRM root.
 
@@ -91,3 +91,29 @@ Choose **Card after paragraph** for a property or project to see its public phot
 ## Finding enquiries from blog cards
 
 In Leads, the Source / owner column shows a Blog enquiry block for attributed enquiries. Open sales history or the linked customer’s enquiry to see the same article title and property or project name, type and ID. Both links open the public site. The names reflect the time of submission. Older enquiries and general blog enquiries have no card attribution. Deploy the V6 API first.
+
+## Project evidence
+
+After backend V7, open Projects → Add project or Edit project → Project evidence. Add availability, quoted price or construction milestone checks. Record a private source reference, dates and a buyer-safe summary. Review the preview, select publication for each approved check and save the project. Clearing publication withdraws that check on save. Only active eligible projects display checks. Filter the board by Evidence due for review to find checks due today or earlier in Pune, including private checks.
+
+## Visitors
+
+Owners can open Operations → Visitors for today's Pune session counts and expand the latest 25 anonymous timelines. The page refreshes every minute while visible. Active means an event within five minutes today. Sessions count browser activity periods, so one person may contribute several. Shared history appears under Customers according to existing assignment permissions.
+
+Expand a session to review first and last recorded activity, elapsed span, interactions and repeat listing views. Span includes idle gaps. Property details and pricing come from the current catalogue. Earlier generic detail events have no listing reference.
+
+Visitor context requires V8. Unlinked sessions show the first consented page's source, IP and estimated device and browser. Direct / unknown includes missing referrers. The optional map opens Google Maps with the rounded coordinates. An IP can be shared and does not identify a buyer.
+
+## Publishing job openings
+
+In Careers, set the title, location, type, description, requirements and display order. Activate the post to display it on /careers/ after refresh. Deactivate closed roles, including any old sample posts. Applicants send their CV by email to the address returned by the careers API.
+
+## Neighbourhood publishing
+
+In **Blogs → SEO and taxonomy → Neighbourhood pages**, select every area that the article covers and save or publish. Clear the selection to remove it from neighbourhood feeds. General tags, titles and keywords do not assign pages. The [blog editor](../../src/pages/Blogs.jsx) stores selections as reserved `locality:<slug>` tags using the [guide directory](../../src/guide/directory.json). Existing unassigned posts remain in the general blog library.
+
+For published projects and available properties, use the actual locality and city fields. Avoid road names and descriptions in the locality field. A location mentioned only in the address does not qualify.
+
+### Listing names and projects
+
+Deploy the backend with V9 first. In Properties, choose a project by name and ID or leave the picker empty for standalone inventory. Clear an existing selection to detach. Use the project filter to see linked inventory, standalone listings or unlinked imported and legacy names. Confirm those names manually before linking. New titles follow configuration, type, purpose and location until edited. Use suggestion restores automatic naming. Existing titles remain unchanged unless edited.

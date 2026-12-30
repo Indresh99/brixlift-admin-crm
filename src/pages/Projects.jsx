@@ -19,6 +19,7 @@ import { monthChange } from "../utils/statChange";
 const columns = [
   { key: "name", label: "Project" },
   { key: "manager", label: "Manager", editable: true },
+  { key: "evidenceDue", label: "Evidence review" },
   { key: "deadline", label: "Deadline" },
   { key: "budget", label: "Budget", editable: true, inputMode: "decimal" },
   {
@@ -33,6 +34,9 @@ function Projects() {
   const [editing, setEditing] = useState(null);
   const [refresh, setRefresh] = useState(0);
   const projectRows = useCrmResource(crmApi.getProjects, [], refresh);
+  const [dueOnly, setDueOnly] = useState(false);
+  const today = new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Kolkata" });
+  const due = projectRows.filter(row => row.evidenceDue && row.evidenceDue <= today);
   const boardColumns = columns;
   const liveProjects = projectRows.filter((project) => project.status === "Active").length;
   const reviewProjects = projectRows.filter(
@@ -99,10 +103,13 @@ function Projects() {
             title="Project board"
             subtitle="Select a project to review it or use the pencil to edit. Active manual and imported projects appear on the website unless blacklisted."
           >
+            <label><input type="checkbox" checked={dueOnly} onChange={event => setDueOnly(event.target.checked)} />
+              Evidence due for review ({due.length})
+            </label>
             <DataTable
               rowActions={[{label:"Edit project",icon:<EditRoundedIcon/>,disabled:(_, dirty)=>dirty, onClick:row=>setEditing(row.id)}]}
               columns={boardColumns}
-              rows={projectRows}
+              rows={dueOnly ? due : projectRows}
               onRowUpdate={updateProject}
             />
           </SectionCard>
