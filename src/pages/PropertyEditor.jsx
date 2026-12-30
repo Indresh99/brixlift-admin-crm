@@ -238,8 +238,7 @@ function PropertyEditor() {
   const suggestion = propertyTitle(form);
   const multiple = form.configurations.length > 1;
   const title = multiple || automatic ? suggestion : form.title;
-  const selected = projects.find(project => project.id === form.projectId)
-    || (form.projectName ? { id: form.projectId, name: form.projectName } : null);
+  const selected = projects.find(project => project.id === form.projectId) || null;
   const [savingProperty, setSavingProperty] = useState(false);
   const [uploadingBrochure, setUploadingBrochure] = useState(false);
   const [uploadingPromoVideo, setUploadingPromoVideo] = useState(false);
@@ -358,7 +357,9 @@ function PropertyEditor() {
         throw new Error("Add or clear the pending photo URL before saving.");
       }
       const payload = toPayload({ ...form, title });
-      if (multiple && !form.projectId) throw new Error("Select a project to link these listings.");
+      if (multiple && !form.projectId && !form.projectName?.trim()) {
+        throw new Error("Select a shared project or enter its name manually.");
+      }
       if (multiple && payload.configurations.some(option => !(option.price > 0))) {
         throw new Error("Enter a price for every listing.");
       }
@@ -501,11 +502,16 @@ function PropertyEditor() {
                 onChange={(_, project) => setForm(current => ({
                   ...current, projectId: project?.id ?? null, projectName: project?.name ?? "",
                 }))}
-                renderInput={(params) => <TextField {...params} required={multiple} label={multiple ? "Shared project" : "Project (optional)"}
+                renderInput={(params) => <TextField {...params} label="Catalog project (optional)"
                   placeholder="Standalone property"
-                  helperText={selected && !selected.id
-                    ? "Unlinked name. Select a project to link or clear for standalone."
-                    : multiple ? "All listings will link to this project." : "Leave empty for a standalone property."} />} />
+                  helperText={selected ? "All listings will link to this project." : "Choose a catalog project or enter a name below."} />} />
+              <TextField fullWidth size="small" label={multiple ? "Shared project name (manual)" : "Project name (manual)"}
+                value={form.projectId ? "" : form.projectName || ""}
+                onChange={(event) => setForm(current => ({
+                  ...current, projectId: null, projectName: event.target.value,
+                }))}
+                helperText="Use when the project is not in the catalog. These listings will not link to a catalog project."
+                sx={{ mt: 1 }} />
             </Grid>
             <Field
               name="builderName"
@@ -1493,7 +1499,7 @@ function toPayload(form) {
     insights: insightsPayload(form.insights),
     propertyCode: cleanString(form.propertyCode),
     title: cleanString(form.title),
-    projectId: form.projectId ?? (form.projectName ? undefined : null),
+    projectId: form.projectId ?? null,
     projectName: cleanString(form.projectName),
     builderName: cleanString(form.builderName),
     reraNumber: cleanString(form.reraNumber),
